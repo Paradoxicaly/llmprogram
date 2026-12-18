@@ -1,16 +1,16 @@
 """Analytics module for tracking LLM program usage with DuckDB."""
 
-import json
-import time
-from typing import Dict, Any, Optional, List
-from pathlib import Path
-from datetime import datetime
 import asyncio
+import json
 import logging
+import time
+from datetime import datetime
+from typing import Any
 
 # Try to import duckdb, but make it optional
 try:
     import duckdb
+
     DUCKDB_AVAILABLE = True
 except ImportError:
     duckdb = None
@@ -21,10 +21,10 @@ logger = logging.getLogger(__name__)
 
 class AnalyticsEngine:
     """Event-driven analytics engine using DuckDB."""
-    
+
     def __init__(self, db_path: str = "llmprogram_analytics.duckdb"):
         """Initialize the analytics engine.
-        
+
         Args:
             db_path: Path to the DuckDB database file
         """
@@ -32,7 +32,7 @@ class AnalyticsEngine:
             logger.warning("DuckDB not available. Analytics will not be recorded.")
             self._available = False
             return
-            
+
         self.db_path = db_path
         self._initialized = False
         self._queue = asyncio.Queue()
@@ -40,16 +40,16 @@ class AnalyticsEngine:
         self._shutdown_event = asyncio.Event()
         self._available = True
         self._ensure_initialized()
-    
+
     def _ensure_initialized(self):
         """Ensure the database and tables are initialized."""
         if not self._available or self._initialized:
             return
-            
+
         try:
             # Create connection and initialize schema
             conn = duckdb.connect(self.db_path)
-            
+
             # Create tables for analytics
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS llm_calls (
@@ -66,7 +66,7 @@ class AnalyticsEngine:
                     metadata JSON
                 )
             """)
-            
+
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS program_usage (
                     id VARCHAR PRIMARY KEY,
@@ -79,7 +79,7 @@ class AnalyticsEngine:
                     input_params JSON
                 )
             """)
-            
+
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS token_usage (
                     id VARCHAR PRIMARY KEY,
@@ -93,7 +93,7 @@ class AnalyticsEngine:
                     cost_estimate FLOAT
                 )
             """)
-            
+
             conn.close()
             self._initialized = True
 
@@ -103,12 +103,12 @@ class AnalyticsEngine:
         except Exception as e:
             logger.error(f"Failed to initialize analytics engine: {str(e)}")
             self._available = False
-    
+
     async def _process_queue(self):
         """Process queued analytics events in the background."""
         if not self._available:
             return
-            
+
         while not self._shutdown_event.is_set():
             try:
                 # Use wait_for to periodically check shutdown event
@@ -124,160 +124,177 @@ class AnalyticsEngine:
             except Exception as e:
                 logger.error(f"Error in analytics queue processing: {str(e)}")
                 continue
-    
-    def _process_event(self, event: Dict[str, Any]):
+
+    def _process_event(self, event: dict[str, Any]):
         """Process a single analytics event."""
         if not self._available:
             return
-            
-        event_type = event.get('type')
+
+        event_type = event.get("type")
         conn = duckdb.connect(self.db_path)
-        
+
         try:
-            if event_type == 'llm_call':
-                conn.execute("""
+            if event_type == "llm_call":
+                conn.execute(
+                    """
                     INSERT INTO llm_calls VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    event['id'],
-                    event['timestamp'],
-                    event['program_name'],
-                    event['model_name'],
-                    event.get('prompt_tokens', 0),
-                    event.get('completion_tokens', 0),
-                    event.get('total_tokens', 0),
-                    event.get('execution_time_ms', 0),
-                    event.get('cache_hit', False),
-                    event.get('user_id', 'unknown'),
-                    json.dumps(event.get('metadata', {}))
-                ))
-            elif event_type == 'program_usage':
-                conn.execute("""
+                """,
+                    (
+                        event["id"],
+                        event["timestamp"],
+                        event["program_name"],
+                        event["model_name"],
+                        event.get("prompt_tokens", 0),
+                        event.get("completion_tokens", 0),
+                        event.get("total_tokens", 0),
+                        event.get("execution_time_ms", 0),
+                        event.get("cache_hit", False),
+                        event.get("user_id", "unknown"),
+                        json.dumps(event.get("metadata", {})),
+                    ),
+                )
+            elif event_type == "program_usage":
+                conn.execute(
+                    """
                     INSERT INTO program_usage VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    event['id'],
-                    event['timestamp'],
-                    event['program_name'],
-                    event.get('user_id', 'unknown'),
-                    event.get('execution_time_ms', 0),
-                    event.get('success', True),
-                    event.get('error_message', None),
-                    json.dumps(event.get('input_params', {}))
-                ))
-            elif event_type == 'token_usage':
-                conn.execute("""
+                """,
+                    (
+                        event["id"],
+                        event["timestamp"],
+                        event["program_name"],
+                        event.get("user_id", "unknown"),
+                        event.get("execution_time_ms", 0),
+                        event.get("success", True),
+                        event.get("error_message", None),
+                        json.dumps(event.get("input_params", {})),
+                    ),
+                )
+            elif event_type == "token_usage":
+                conn.execute(
+                    """
                     INSERT INTO token_usage VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    event['id'],
-                    event['timestamp'],
-                    event['program_name'],
-                    event['model_name'],
-                    event.get('prompt_tokens', 0),
-                    event.get('completion_tokens', 0),
-                    event.get('total_tokens', 0),
-                    event.get('user_id', 'unknown'),
-                    event.get('cost_estimate', 0.0)
-                ))
-            
+                """,
+                    (
+                        event["id"],
+                        event["timestamp"],
+                        event["program_name"],
+                        event["model_name"],
+                        event.get("prompt_tokens", 0),
+                        event.get("completion_tokens", 0),
+                        event.get("total_tokens", 0),
+                        event.get("user_id", "unknown"),
+                        event.get("cost_estimate", 0.0),
+                    ),
+                )
+
             conn.commit()
         finally:
             conn.close()
-    
-    async def track_llm_call(self, 
-                           program_name: str,
-                           model_name: str,
-                           prompt_tokens: int = 0,
-                           completion_tokens: int = 0,
-                           total_tokens: int = 0,
-                           execution_time_ms: int = 0,
-                           cache_hit: bool = False,
-                           user_id: str = "unknown",
-                           metadata: Optional[Dict[str, Any]] = None):
+
+    async def track_llm_call(
+        self,
+        program_name: str,
+        model_name: str,
+        prompt_tokens: int = 0,
+        completion_tokens: int = 0,
+        total_tokens: int = 0,
+        execution_time_ms: int = 0,
+        cache_hit: bool = False,
+        user_id: str = "unknown",
+        metadata: dict[str, Any] | None = None,
+    ):
         """Track an LLM call event."""
         if not self._available:
             return
-            
+
         self._ensure_initialized()
         event = {
-            'type': 'llm_call',
-            'id': f"llm_{int(time.time() * 1000000)}",
-            'timestamp': datetime.now().isoformat(),
-            'program_name': program_name,
-            'model_name': model_name,
-            'prompt_tokens': prompt_tokens,
-            'completion_tokens': completion_tokens,
-            'total_tokens': total_tokens,
-            'execution_time_ms': execution_time_ms,
-            'cache_hit': cache_hit,
-            'user_id': user_id,
-            'metadata': metadata or {}
+            "type": "llm_call",
+            "id": f"llm_{int(time.time() * 1000000)}",
+            "timestamp": datetime.now().isoformat(),
+            "program_name": program_name,
+            "model_name": model_name,
+            "prompt_tokens": prompt_tokens,
+            "completion_tokens": completion_tokens,
+            "total_tokens": total_tokens,
+            "execution_time_ms": execution_time_ms,
+            "cache_hit": cache_hit,
+            "user_id": user_id,
+            "metadata": metadata or {},
         }
         await self._queue.put(event)
-    
-    async def track_program_usage(self,
-                                program_name: str,
-                                execution_time_ms: int = 0,
-                                success: bool = True,
-                                error_message: Optional[str] = None,
-                                user_id: str = "unknown",
-                                input_params: Optional[Dict[str, Any]] = None):
+
+    async def track_program_usage(
+        self,
+        program_name: str,
+        execution_time_ms: int = 0,
+        success: bool = True,
+        error_message: str | None = None,
+        user_id: str = "unknown",
+        input_params: dict[str, Any] | None = None,
+    ):
         """Track a program usage event."""
         if not self._available:
             return
-            
+
         self._ensure_initialized()
         event = {
-            'type': 'program_usage',
-            'id': f"prog_{int(time.time() * 1000000)}",
-            'timestamp': datetime.now().isoformat(),
-            'program_name': program_name,
-            'execution_time_ms': execution_time_ms,
-            'success': success,
-            'error_message': error_message,
-            'user_id': user_id,
-            'input_params': input_params or {}
+            "type": "program_usage",
+            "id": f"prog_{int(time.time() * 1000000)}",
+            "timestamp": datetime.now().isoformat(),
+            "program_name": program_name,
+            "execution_time_ms": execution_time_ms,
+            "success": success,
+            "error_message": error_message,
+            "user_id": user_id,
+            "input_params": input_params or {},
         }
         await self._queue.put(event)
-    
-    async def track_token_usage(self,
-                              program_name: str,
-                              model_name: str,
-                              prompt_tokens: int = 0,
-                              completion_tokens: int = 0,
-                              total_tokens: int = 0,
-                              user_id: str = "unknown",
-                              cost_estimate: float = 0.0):
+
+    async def track_token_usage(
+        self,
+        program_name: str,
+        model_name: str,
+        prompt_tokens: int = 0,
+        completion_tokens: int = 0,
+        total_tokens: int = 0,
+        user_id: str = "unknown",
+        cost_estimate: float = 0.0,
+    ):
         """Track token usage event."""
         if not self._available:
             return
-            
+
         self._ensure_initialized()
         event = {
-            'type': 'token_usage',
-            'id': f"tok_{int(time.time() * 1000000)}",
-            'timestamp': datetime.now().isoformat(),
-            'program_name': program_name,
-            'model_name': model_name,
-            'prompt_tokens': prompt_tokens,
-            'completion_tokens': completion_tokens,
-            'total_tokens': total_tokens,
-            'user_id': user_id,
-            'cost_estimate': cost_estimate
+            "type": "token_usage",
+            "id": f"tok_{int(time.time() * 1000000)}",
+            "timestamp": datetime.now().isoformat(),
+            "program_name": program_name,
+            "model_name": model_name,
+            "prompt_tokens": prompt_tokens,
+            "completion_tokens": completion_tokens,
+            "total_tokens": total_tokens,
+            "user_id": user_id,
+            "cost_estimate": cost_estimate,
         }
         await self._queue.put(event)
-    
-    async def get_llm_call_stats(self,
-                                program_name: Optional[str] = None,
-                                model_name: Optional[str] = None,
-                                start_date: Optional[str] = None,
-                                end_date: Optional[str] = None) -> List[Dict[str, Any]]:
+
+    async def get_llm_call_stats(
+        self,
+        program_name: str | None = None,
+        model_name: str | None = None,
+        start_date: str | None = None,
+        end_date: str | None = None,
+    ) -> list[dict[str, Any]]:
         """Get LLM call statistics."""
         if not self._available:
             return []
-            
+
         conn = duckdb.connect(self.db_path)
         try:
             query = """
-                SELECT 
+                SELECT
                     program_name,
                     model_name,
                     COUNT(*) as call_count,
@@ -290,7 +307,7 @@ class AnalyticsEngine:
                 FROM llm_calls
                 WHERE 1=1
             """
-            
+
             params = []
             if program_name:
                 query += " AND program_name = ?"
@@ -304,31 +321,41 @@ class AnalyticsEngine:
             if end_date:
                 query += " AND timestamp <= ?"
                 params.append(end_date)
-            
+
             query += " GROUP BY program_name, model_name"
-            
+
             result = conn.execute(query, params).fetchall()
-            
+
             # Convert to list of dicts
-            columns = ['program_name', 'model_name', 'call_count', 'total_prompt_tokens', 
-                      'total_completion_tokens', 'total_tokens', 'avg_execution_time_ms', 
-                      'cache_hits', 'unique_users']
-            return [dict(zip(columns, row)) for row in result]
+            columns = [
+                "program_name",
+                "model_name",
+                "call_count",
+                "total_prompt_tokens",
+                "total_completion_tokens",
+                "total_tokens",
+                "avg_execution_time_ms",
+                "cache_hits",
+                "unique_users",
+            ]
+            return [dict(zip(columns, row, strict=True)) for row in result]
         finally:
             conn.close()
-    
-    async def get_program_usage_stats(self,
-                                     program_name: Optional[str] = None,
-                                     start_date: Optional[str] = None,
-                                     end_date: Optional[str] = None) -> List[Dict[str, Any]]:
+
+    async def get_program_usage_stats(
+        self,
+        program_name: str | None = None,
+        start_date: str | None = None,
+        end_date: str | None = None,
+    ) -> list[dict[str, Any]]:
         """Get program usage statistics."""
         if not self._available:
             return []
-            
+
         conn = duckdb.connect(self.db_path)
         try:
             query = """
-                SELECT 
+                SELECT
                     program_name,
                     COUNT(*) as usage_count,
                     COUNT(CASE WHEN success THEN 1 END) as successful_calls,
@@ -338,7 +365,7 @@ class AnalyticsEngine:
                 FROM program_usage
                 WHERE 1=1
             """
-            
+
             params = []
             if program_name:
                 query += " AND program_name = ?"
@@ -349,31 +376,39 @@ class AnalyticsEngine:
             if end_date:
                 query += " AND timestamp <= ?"
                 params.append(end_date)
-            
+
             query += " GROUP BY program_name"
-            
+
             result = conn.execute(query, params).fetchall()
-            
+
             # Convert to list of dicts
-            columns = ['program_name', 'usage_count', 'successful_calls', 'failed_calls', 
-                      'avg_execution_time_ms', 'unique_users']
-            return [dict(zip(columns, row)) for row in result]
+            columns = [
+                "program_name",
+                "usage_count",
+                "successful_calls",
+                "failed_calls",
+                "avg_execution_time_ms",
+                "unique_users",
+            ]
+            return [dict(zip(columns, row, strict=True)) for row in result]
         finally:
             conn.close()
-    
-    async def get_token_usage_stats(self,
-                                   program_name: Optional[str] = None,
-                                   model_name: Optional[str] = None,
-                                   start_date: Optional[str] = None,
-                                   end_date: Optional[str] = None) -> List[Dict[str, Any]]:
+
+    async def get_token_usage_stats(
+        self,
+        program_name: str | None = None,
+        model_name: str | None = None,
+        start_date: str | None = None,
+        end_date: str | None = None,
+    ) -> list[dict[str, Any]]:
         """Get token usage statistics."""
         if not self._available:
             return []
-            
+
         conn = duckdb.connect(self.db_path)
         try:
             query = """
-                SELECT 
+                SELECT
                     program_name,
                     model_name,
                     SUM(prompt_tokens) as total_prompt_tokens,
@@ -384,7 +419,7 @@ class AnalyticsEngine:
                 FROM token_usage
                 WHERE 1=1
             """
-            
+
             params = []
             if program_name:
                 query += " AND program_name = ?"
@@ -398,24 +433,30 @@ class AnalyticsEngine:
             if end_date:
                 query += " AND timestamp <= ?"
                 params.append(end_date)
-            
+
             query += " GROUP BY program_name, model_name"
-            
+
             result = conn.execute(query, params).fetchall()
-            
+
             # Convert to list of dicts
-            columns = ['program_name', 'model_name', 'total_prompt_tokens', 
-                      'total_completion_tokens', 'total_tokens', 'total_cost_estimate', 
-                      'unique_users']
-            return [dict(zip(columns, row)) for row in result]
+            columns = [
+                "program_name",
+                "model_name",
+                "total_prompt_tokens",
+                "total_completion_tokens",
+                "total_tokens",
+                "total_cost_estimate",
+                "unique_users",
+            ]
+            return [dict(zip(columns, row, strict=True)) for row in result]
         finally:
             conn.close()
-    
+
     async def close(self):
         """Close the analytics engine and wait for pending operations."""
         if not self._available or not self._worker_task:
             return
-            
+
         # Signal shutdown
         self._shutdown_event.set()
         # Wait for queue to be empty
@@ -430,7 +471,7 @@ class AnalyticsEngine:
 
 
 # Global analytics engine instance
-_analytics_engine: Optional[AnalyticsEngine] = None
+_analytics_engine: AnalyticsEngine | None = None
 
 
 async def get_analytics_engine(db_path: str = "llmprogram_analytics.duckdb") -> AnalyticsEngine:

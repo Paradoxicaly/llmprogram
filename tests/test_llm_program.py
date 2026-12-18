@@ -1,9 +1,10 @@
 """Unit tests for LLMProgram core functionality."""
 
 import json
+from unittest.mock import AsyncMock, MagicMock, patch
+
 import pytest
-from unittest.mock import patch, AsyncMock, MagicMock
-from pathlib import Path
+from jinja2 import UndefinedError
 
 from llmprogram import LLMProgram
 from llmprogram.LLMProgram import LLMProgramError, LLMValidationError
@@ -32,7 +33,7 @@ class TestLLMProgramInitialization:
             cache_ttl=7200,
             max_workers=8,
             api_key="custom_key",
-            base_url="https://custom.openai.com"
+            base_url="https://custom.openai.com",
         )
         assert program.cache_manager is not None
         assert program.cache_manager.ttl == 7200
@@ -56,7 +57,7 @@ class TestTemplateRendering:
     def test_render_template_missing_variable(self, llm_program_with_mocks):
         """Test template rendering with missing variables."""
         program = llm_program_with_mocks
-        with pytest.raises(Exception):  # Jinja2 will raise an UndefinedError
+        with pytest.raises(UndefinedError):
             program._render_template()
 
 
@@ -184,7 +185,7 @@ class TestCaching:
         program.client.chat.completions.create.return_value = mock_response
 
         # Mock analytics
-        with patch('llmprogram.LLMProgram.get_analytics_engine'):
+        with patch("llmprogram.LLMProgram.get_analytics_engine"):
             result = await program(**sample_inputs)
 
         # Should call OpenAI API directly
@@ -218,7 +219,9 @@ class TestProgramExecution:
         program = llm_program_with_mocks
 
         # Mock invalid JSON response
-        program.client.chat.completions.create.return_value.choices[0].message.content = "invalid json"
+        program.client.chat.completions.create.return_value.choices[0].message.content = (
+            "invalid json"
+        )
 
         with pytest.raises(LLMProgramError, match="Failed to parse LLM response as JSON"):
             await program(**sample_inputs)
@@ -228,7 +231,9 @@ class TestProgramExecution:
         program = llm_program_with_mocks
 
         # Mock response that doesn't match output schema
-        program.client.chat.completions.create.return_value.choices[0].message.content = '{"wrong_field": "value"}'
+        program.client.chat.completions.create.return_value.choices[0].message.content = (
+            '{"wrong_field": "value"}'
+        )
 
         with pytest.raises(LLMValidationError, match="Output validation failed"):
             await program(**sample_inputs)
@@ -241,11 +246,7 @@ class TestBatchProcessing:
         """Test successful batch processing."""
         program = llm_program_with_mocks
 
-        inputs = [
-            {"text": "First input"},
-            {"text": "Second input"},
-            {"text": "Third input"}
-        ]
+        inputs = [{"text": "First input"}, {"text": "Second input"}, {"text": "Third input"}]
 
         results = await program.batch_process(inputs)
 

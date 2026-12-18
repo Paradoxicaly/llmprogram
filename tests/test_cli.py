@@ -2,20 +2,18 @@
 
 import json
 import sqlite3
-import tempfile
-from pathlib import Path
-from unittest.mock import patch, AsyncMock, MagicMock
+from unittest.mock import AsyncMock, patch
 
 import pytest
 import yaml
 
 from llmprogram.cli import (
     generate_dataset,
-    load_inputs,
-    run_program,
     generate_yaml_program,
+    load_inputs,
+    main,
+    run_program,
     show_analytics,
-    main
 )
 
 
@@ -27,7 +25,7 @@ class TestLoadInputs:
         inputs = {"text": "test input", "param": 123}
         json_file = temp_dir / "inputs.json"
 
-        with open(json_file, 'w') as f:
+        with open(json_file, "w") as f:
             json.dump(inputs, f)
 
         result = load_inputs(str(json_file))
@@ -38,7 +36,7 @@ class TestLoadInputs:
         inputs = {"text": "test input", "param": 123}
         yaml_file = temp_dir / "inputs.yaml"
 
-        with open(yaml_file, 'w') as f:
+        with open(yaml_file, "w") as f:
             yaml.dump(inputs, f)
 
         result = load_inputs(str(yaml_file))
@@ -53,7 +51,7 @@ class TestLoadInputs:
         """Test error when JSON file is invalid."""
         json_file = temp_dir / "invalid.json"
 
-        with open(json_file, 'w') as f:
+        with open(json_file, "w") as f:
             f.write("{ invalid json")
 
         with pytest.raises(ValueError, match="Invalid file format"):
@@ -63,7 +61,7 @@ class TestLoadInputs:
         """Test error when YAML file is invalid."""
         yaml_file = temp_dir / "invalid.yaml"
 
-        with open(yaml_file, 'w') as f:
+        with open(yaml_file, "w") as f:
             f.write("invalid: yaml: content: [")
 
         with pytest.raises(ValueError, match="Invalid file format"):
@@ -87,10 +85,13 @@ class TestGenerateDataset:
                 llm_output TEXT
             )
         """)
-        cursor.execute("""
+        cursor.execute(
+            """
             INSERT INTO program_logs (llm_input, llm_output)
             VALUES (?, ?)
-        """, ("System: You are helpful\nUser: Hello", '{"response": "Hi there!"}'))
+        """,
+            ("System: You are helpful\nUser: Hello", '{"response": "Hi there!"}'),
+        )
 
         conn.commit()
         conn.close()
@@ -101,7 +102,7 @@ class TestGenerateDataset:
 
         # Verify output
         assert output_path.exists()
-        with open(output_path, 'r') as f:
+        with open(output_path) as f:
             line = f.readline().strip()
             data = json.loads(line)
             assert data["instruction"] == "System: You are helpful\nUser: Hello"
@@ -128,7 +129,7 @@ class TestGenerateDataset:
 
         # Verify empty output file
         assert output_path.exists()
-        with open(output_path, 'r') as f:
+        with open(output_path) as f:
             content = f.read().strip()
             assert content == ""
 
@@ -141,7 +142,7 @@ class TestRunProgram:
         """Test running program with dictionary inputs."""
         inputs = {"text": "test input"}
 
-        with patch('llmprogram.cli.LLMProgram') as mock_program_class:
+        with patch("llmprogram.cli.LLMProgram") as mock_program_class:
             mock_program = AsyncMock()
             mock_program.__aenter__.return_value = mock_program
             mock_program.__aexit__.return_value = None
@@ -159,10 +160,10 @@ class TestRunProgram:
         inputs = {"text": "test input"}
         input_file = temp_dir / "inputs.json"
 
-        with open(input_file, 'w') as f:
+        with open(input_file, "w") as f:
             json.dump(inputs, f)
 
-        with patch('llmprogram.cli.LLMProgram') as mock_program_class:
+        with patch("llmprogram.cli.LLMProgram") as mock_program_class:
             mock_program = AsyncMock()
             mock_program.__aenter__.return_value = mock_program
             mock_program.__aexit__.return_value = None
@@ -179,7 +180,7 @@ class TestRunProgram:
         """Test running program in batch mode."""
         inputs = [{"text": "input 1"}, {"text": "input 2"}]
 
-        with patch('llmprogram.cli.LLMProgram') as mock_program_class:
+        with patch("llmprogram.cli.LLMProgram") as mock_program_class:
             mock_program = AsyncMock()
             mock_program.__aenter__.return_value = mock_program
             mock_program.__aexit__.return_value = None
@@ -197,7 +198,7 @@ class TestRunProgram:
         inputs = {"text": "test input"}
         output_file = temp_dir / "output.json"
 
-        with patch('llmprogram.cli.LLMProgram') as mock_program_class:
+        with patch("llmprogram.cli.LLMProgram") as mock_program_class:
             mock_program = AsyncMock()
             mock_program.__aenter__.return_value = mock_program
             mock_program.__aexit__.return_value = None
@@ -208,7 +209,7 @@ class TestRunProgram:
 
             # Verify output file was created
             assert output_file.exists()
-            with open(output_file, 'r') as f:
+            with open(output_file) as f:
                 result = json.load(f)
                 assert result == {"result": "processed"}
 
@@ -225,7 +226,7 @@ class TestRunProgram:
         """Test running program in streaming mode."""
         inputs = {"text": "test input"}
 
-        with patch('llmprogram.cli.LLMProgram') as mock_program_class:
+        with patch("llmprogram.cli.LLMProgram") as mock_program_class:
             mock_program = AsyncMock()
             mock_program.__aenter__.return_value = mock_program
             mock_program.__aexit__.return_value = None
@@ -253,7 +254,7 @@ class TestGenerateYamlProgram:
         description = "A program that analyzes sentiment"
         output_file = temp_dir / "generated.yaml"
 
-        with patch('llmprogram.cli.LLMProgram') as mock_program_class:
+        with patch("llmprogram.cli.LLMProgram") as mock_program_class:
             mock_program = AsyncMock()
             mock_program.__aenter__.return_value = mock_program
             mock_program.__aexit__.return_value = None
@@ -266,7 +267,7 @@ class TestGenerateYamlProgram:
 
             # Verify output file was created
             assert output_file.exists()
-            with open(output_file, 'r') as f:
+            with open(output_file) as f:
                 content = f.read()
                 assert "sentiment_analysis" in content
 
@@ -278,7 +279,7 @@ class TestGenerateYamlProgram:
         example_output = '{"entities": ["John", "Microsoft"]}'
         output_file = temp_dir / "generated.yaml"
 
-        with patch('llmprogram.cli.LLMProgram') as mock_program_class:
+        with patch("llmprogram.cli.LLMProgram") as mock_program_class:
             mock_program = AsyncMock()
             mock_program.__aenter__.return_value = mock_program
             mock_program.__aexit__.return_value = None
@@ -291,7 +292,7 @@ class TestGenerateYamlProgram:
                 description,
                 example_input=example_input,
                 example_output=example_output,
-                output_path=str(output_file)
+                output_path=str(output_file),
             )
 
             # Verify the generator was called with examples
@@ -309,38 +310,44 @@ class TestShowAnalytics:
     async def test_show_analytics_success(self, mock_analytics_engine):
         """Test successful analytics display."""
         # Mock analytics data
-        mock_analytics_engine.get_llm_call_stats.return_value = [{
-            "program_name": "test_program",
-            "model_name": "gpt-3.5-turbo",
-            "call_count": 10,
-            "total_tokens": 1000,
-            "total_prompt_tokens": 600,
-            "total_completion_tokens": 400,
-            "avg_execution_time_ms": 1500.0,
-            "cache_hits": 3,
-            "unique_users": 2
-        }]
+        mock_analytics_engine.get_llm_call_stats.return_value = [
+            {
+                "program_name": "test_program",
+                "model_name": "gpt-3.5-turbo",
+                "call_count": 10,
+                "total_tokens": 1000,
+                "total_prompt_tokens": 600,
+                "total_completion_tokens": 400,
+                "avg_execution_time_ms": 1500.0,
+                "cache_hits": 3,
+                "unique_users": 2,
+            }
+        ]
 
-        mock_analytics_engine.get_program_usage_stats.return_value = [{
-            "program_name": "test_program",
-            "usage_count": 10,
-            "successful_calls": 9,
-            "failed_calls": 1,
-            "avg_execution_time_ms": 1500.0,
-            "unique_users": 2
-        }]
+        mock_analytics_engine.get_program_usage_stats.return_value = [
+            {
+                "program_name": "test_program",
+                "usage_count": 10,
+                "successful_calls": 9,
+                "failed_calls": 1,
+                "avg_execution_time_ms": 1500.0,
+                "unique_users": 2,
+            }
+        ]
 
-        mock_analytics_engine.get_token_usage_stats.return_value = [{
-            "program_name": "test_program",
-            "model_name": "gpt-3.5-turbo",
-            "total_tokens": 1000,
-            "total_prompt_tokens": 600,
-            "total_completion_tokens": 400,
-            "total_cost_estimate": 0.05,
-            "unique_users": 2
-        }]
+        mock_analytics_engine.get_token_usage_stats.return_value = [
+            {
+                "program_name": "test_program",
+                "model_name": "gpt-3.5-turbo",
+                "total_tokens": 1000,
+                "total_prompt_tokens": 600,
+                "total_completion_tokens": 400,
+                "total_cost_estimate": 0.05,
+                "unique_users": 2,
+            }
+        ]
 
-        with patch('llmprogram.cli.get_analytics_engine', return_value=mock_analytics_engine):
+        with patch("llmprogram.cli.get_analytics_engine", return_value=mock_analytics_engine):
             await show_analytics("test.duckdb")
 
             mock_analytics_engine.get_llm_call_stats.assert_called_once()
@@ -354,13 +361,12 @@ class TestShowAnalytics:
         mock_analytics_engine.get_program_usage_stats.return_value = []
         mock_analytics_engine.get_token_usage_stats.return_value = []
 
-        with patch('llmprogram.cli.get_analytics_engine', return_value=mock_analytics_engine):
+        with patch("llmprogram.cli.get_analytics_engine", return_value=mock_analytics_engine):
             await show_analytics("test.duckdb", program_name="specific_program", model_name="gpt-4")
 
             # Verify filters were passed
             mock_analytics_engine.get_llm_call_stats.assert_called_with(
-                program_name="specific_program",
-                model_name="gpt-4"
+                program_name="specific_program", model_name="gpt-4"
             )
 
 
@@ -381,21 +387,21 @@ class TestMainCLI:
         conn.commit()
         conn.close()
 
-        with patch('sys.argv', ['llmprogram', 'generate-dataset', str(db_path), str(output_path)]):
+        with patch("sys.argv", ["llmprogram", "generate-dataset", str(db_path), str(output_path)]):
             main()
 
         assert output_path.exists()
 
     def test_main_analytics(self):
         """Test main CLI with analytics command."""
-        with patch('sys.argv', ['llmprogram', 'analytics', '--db-path', 'test.duckdb']):
-            with patch('llmprogram.cli.asyncio.run') as mock_run:
+        with patch("sys.argv", ["llmprogram", "analytics", "--db-path", "test.duckdb"]):
+            with patch("llmprogram.cli.asyncio.run") as mock_run:
                 main()
                 mock_run.assert_called_once()
 
     def test_main_no_command(self, capsys):
         """Test main CLI with no command shows help."""
-        with patch('sys.argv', ['llmprogram']):
+        with patch("sys.argv", ["llmprogram"]):
             main()
 
         captured = capsys.readouterr()
@@ -405,10 +411,10 @@ class TestMainCLI:
         """Test main CLI run command with JSON input."""
         test_input = '{"text": "Hello"}'
 
-        with patch('sys.argv', [
-            'llmprogram', 'run', str(sample_program_yaml), '--input-json', test_input
-        ]):
-            with patch('llmprogram.cli.asyncio.run') as mock_run:
+        with patch(
+            "sys.argv", ["llmprogram", "run", str(sample_program_yaml), "--input-json", test_input]
+        ):
+            with patch("llmprogram.cli.asyncio.run") as mock_run:
                 main()
                 mock_run.assert_called_once()
 
@@ -416,9 +422,9 @@ class TestMainCLI:
         """Test main CLI generate-yaml command."""
         description = "A test program"
 
-        with patch('sys.argv', [
-            'llmprogram', 'generate-yaml', description, '--output', 'test.yaml'
-        ]):
-            with patch('llmprogram.cli.asyncio.run') as mock_run:
+        with patch(
+            "sys.argv", ["llmprogram", "generate-yaml", description, "--output", "test.yaml"]
+        ):
+            with patch("llmprogram.cli.asyncio.run") as mock_run:
                 main()
                 mock_run.assert_called_once()

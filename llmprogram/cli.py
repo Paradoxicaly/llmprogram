@@ -1,23 +1,26 @@
-
-
 import argparse
-import sqlite3
-import json
-import yaml
 import asyncio
+import json
+import sqlite3
 import sys
 from pathlib import Path
+
+import yaml
 
 # Add the parent directory to sys.path to import LLMProgram
 sys.path.append(str(Path(__file__).parent.parent))
 
-from llmprogram.LLMProgram import LLMProgram
 from llmprogram.analytics import get_analytics_engine
 from llmprogram.finetuning import (
-    FineTuningWorkflow, FineTuningManager, DatasetValidator,
-    FineTuningProvider, FineTuningMethod, OpenAIFineTuningProvider,
-    TogetherAIFineTuningProvider
+    DatasetValidator,
+    FineTuningManager,
+    FineTuningMethod,
+    FineTuningProvider,
+    FineTuningWorkflow,
+    OpenAIFineTuningProvider,
+    TogetherAIFineTuningProvider,
 )
+from llmprogram.LLMProgram import LLMProgram
 
 
 def generate_dataset(db_path, output_path):
@@ -28,7 +31,7 @@ def generate_dataset(db_path, output_path):
     rows = cursor.fetchall()
     conn.close()
 
-    with open(output_path, 'w') as f:
+    with open(output_path, "w") as f:
         for row in rows:
             llm_input, llm_output = row
             # The llm_input is a combination of the system prompt and the user prompt.
@@ -36,11 +39,8 @@ def generate_dataset(db_path, output_path):
             instruction = llm_input
             output = llm_output
 
-            dataset_entry = {
-                "instruction": instruction,
-                "output": output
-            }
-            f.write(json.dumps(dataset_entry) + '\n')
+            dataset_entry = {"instruction": instruction, "output": output}
+            f.write(json.dumps(dataset_entry) + "\n")
 
 
 def load_inputs(input_path):
@@ -49,15 +49,15 @@ def load_inputs(input_path):
         if not Path(input_path).exists():
             raise FileNotFoundError(f"Input file not found: {input_path}")
 
-        with open(input_path, 'r') as f:
-            if input_path.endswith('.yaml') or input_path.endswith('.yml'):
+        with open(input_path) as f:
+            if input_path.endswith(".yaml") or input_path.endswith(".yml"):
                 return yaml.safe_load(f)
             else:
                 return json.load(f)
     except (json.JSONDecodeError, yaml.YAMLError) as e:
-        raise ValueError(f"Invalid file format in {input_path}: {str(e)}")
+        raise ValueError(f"Invalid file format in {input_path}: {str(e)}") from e
     except Exception as e:
-        raise RuntimeError(f"Error loading input file {input_path}: {str(e)}")
+        raise RuntimeError(f"Error loading input file {input_path}: {str(e)}") from e
 
 
 async def run_program(program_path, inputs, output_path=None, stream=False):
@@ -69,7 +69,7 @@ async def run_program(program_path, inputs, output_path=None, stream=False):
         # Load inputs from file if provided
         if isinstance(inputs, str):
             inputs = load_inputs(inputs)
-        
+
         # If inputs is a list, run in batch mode
         if isinstance(inputs, list):
             print(f"Running batch processing with {len(inputs)} inputs...")
@@ -82,32 +82,33 @@ async def run_program(program_path, inputs, output_path=None, stream=False):
                     print("Streaming response:")
                     results = []
                     async for chunk in program.stream(**inputs):
-                        if chunk['type'] == 'content':
-                            print(json.dumps(chunk['data'], indent=2))
-                            results.append(chunk['data'])
-                        elif chunk['type'] == 'tool_result':
+                        if chunk["type"] == "content":
+                            print(json.dumps(chunk["data"], indent=2))
+                            results.append(chunk["data"])
+                        elif chunk["type"] == "tool_result":
                             print(f"Tool '{chunk['tool_name']}' result: {chunk['result']}")
-                        elif chunk['type'] == 'tool_error':
+                        elif chunk["type"] == "tool_error":
                             print(f"Tool '{chunk['tool_name']}' error: {chunk['error']}")
                 else:
                     results = await program(**inputs)
-        
+
         # Output results
         if output_path:
-            with open(output_path, 'w') as f:
+            with open(output_path, "w") as f:
                 json.dump(results, f, indent=2)
             print(f"Results saved to {output_path}")
         else:
             if not stream:
                 print(json.dumps(results, indent=2))
-                
+
     except Exception as e:
         print(f"Error running program: {str(e)}", file=sys.stderr)
         sys.exit(1)
 
 
-async def generate_yaml_program(description, example_input=None, example_output=None, 
-                               output_path=None, api_key=None):
+async def generate_yaml_program(
+    description, example_input=None, example_output=None, output_path=None, api_key=None
+):
     """Generate a YAML program file based on user input."""
     try:
         # Use the built-in yaml_generator program
@@ -123,7 +124,7 @@ async def generate_yaml_program(description, example_input=None, example_output=
                     "name": "gpt-4",
                     "temperature": 0.7,
                     "max_tokens": 2000,
-                    "response_format": "json_object"
+                    "response_format": "json_object",
                 },
                 "system_prompt": """You are an expert at creating LLM program configurations in YAML format.
 Your task is to generate a complete, valid YAML configuration for an LLM program based on a user's description.
@@ -156,17 +157,17 @@ Return ONLY the YAML content as a JSON object with a single "yaml_content" field
                     "properties": {
                         "description": {
                             "type": "string",
-                            "description": "A detailed description of what the LLM program should do"
+                            "description": "A detailed description of what the LLM program should do",
                         },
                         "example_input": {
                             "type": "string",
-                            "description": "An example of the input the program will receive"
+                            "description": "An example of the input the program will receive",
                         },
                         "example_output": {
                             "type": "string",
-                            "description": "An example of the output the program should generate"
-                        }
-                    }
+                            "description": "An example of the output the program should generate",
+                        },
+                    },
                 },
                 "output_schema": {
                     "type": "object",
@@ -174,9 +175,9 @@ Return ONLY the YAML content as a JSON object with a single "yaml_content" field
                     "properties": {
                         "yaml_content": {
                             "type": "string",
-                            "description": "The generated YAML content for the LLM program"
+                            "description": "The generated YAML content for the LLM program",
                         }
-                    }
+                    },
                 },
                 "template": """Create an LLM program configuration based on this description:
 
@@ -184,35 +185,33 @@ Description: {{description}}
 {% if example_input %}Example Input: {{example_input}}{% endif %}
 {% if example_output %}Example Output: {{example_output}}{% endif %}
 
-Generate a complete, valid YAML configuration following the specified format."""
+Generate a complete, valid YAML configuration following the specified format.""",
             }
         else:
             yaml_generator_config = str(yaml_generator_path)
-        
+
         # Prepare inputs for the YAML generator
-        generator_inputs = {
-            "description": description
-        }
+        generator_inputs = {"description": description}
         if example_input:
             generator_inputs["example_input"] = example_input
         if example_output:
             generator_inputs["example_output"] = example_output
-        
+
         # Run the YAML generator
         async with LLMProgram(yaml_generator_config, api_key=api_key) as generator:
             result = await generator(**generator_inputs)
-        
+
         # Extract the YAML content
         yaml_content = result["yaml_content"]
-        
+
         # Output the YAML content
         if output_path:
-            with open(output_path, 'w') as f:
+            with open(output_path, "w") as f:
                 f.write(yaml_content)
             print(f"YAML program generated and saved to {output_path}")
         else:
             print(yaml_content)
-            
+
     except Exception as e:
         print(f"Error generating YAML program: {str(e)}", file=sys.stderr)
         sys.exit(1)
@@ -225,15 +224,16 @@ async def show_analytics(analytics_db_path, program_name=None, model_name=None):
 
         print("=== LLM Call Statistics ===")
         llm_stats = await analytics_engine.get_llm_call_stats(
-            program_name=program_name,
-            model_name=model_name
+            program_name=program_name, model_name=model_name
         )
         if llm_stats:
             for stat in llm_stats:
                 print(f"Program: {stat['program_name']}")
                 print(f"  Model: {stat['model_name']}")
                 print(f"  Calls: {stat['call_count']}")
-                print(f"  Tokens: {stat['total_tokens']} (prompt: {stat['total_prompt_tokens']}, completion: {stat['total_completion_tokens']})")
+                print(
+                    f"  Tokens: {stat['total_tokens']} (prompt: {stat['total_prompt_tokens']}, completion: {stat['total_completion_tokens']})"
+                )
                 print(f"  Avg Execution Time: {stat['avg_execution_time_ms']:.2f}ms")
                 print(f"  Cache Hits: {stat['cache_hits']}")
                 print(f"  Unique Users: {stat['unique_users']}")
@@ -242,9 +242,7 @@ async def show_analytics(analytics_db_path, program_name=None, model_name=None):
             print("No LLM call data found.")
 
         print("=== Program Usage Statistics ===")
-        program_stats = await analytics_engine.get_program_usage_stats(
-            program_name=program_name
-        )
+        program_stats = await analytics_engine.get_program_usage_stats(program_name=program_name)
         if program_stats:
             for stat in program_stats:
                 print(f"Program: {stat['program_name']}")
@@ -259,14 +257,15 @@ async def show_analytics(analytics_db_path, program_name=None, model_name=None):
 
         print("=== Token Usage Statistics ===")
         token_stats = await analytics_engine.get_token_usage_stats(
-            program_name=program_name,
-            model_name=model_name
+            program_name=program_name, model_name=model_name
         )
         if token_stats:
             for stat in token_stats:
                 print(f"Program: {stat['program_name']}")
                 print(f"  Model: {stat['model_name']}")
-                print(f"  Tokens: {stat['total_tokens']} (prompt: {stat['total_prompt_tokens']}, completion: {stat['total_completion_tokens']})")
+                print(
+                    f"  Tokens: {stat['total_tokens']} (prompt: {stat['total_prompt_tokens']}, completion: {stat['total_completion_tokens']})"
+                )
                 print(f"  Estimated Cost: ${stat['total_cost_estimate']:.4f}")
                 print(f"  Unique Users: {stat['unique_users']}")
                 print()
@@ -278,8 +277,21 @@ async def show_analytics(analytics_db_path, program_name=None, model_name=None):
         sys.exit(1)
 
 
-async def finetune_start(db_path, model, output_dir, system_prompt, max_examples,
-                        n_epochs, batch_size, learning_rate, suffix, wait, provider, method, api_key):
+async def finetune_start(
+    db_path,
+    model,
+    output_dir,
+    system_prompt,
+    max_examples,
+    n_epochs,
+    batch_size,
+    learning_rate,
+    suffix,
+    wait,
+    provider,
+    method,
+    api_key,
+):
     """Start fine-tuning from program database."""
     try:
         print(f"🚀 Starting fine-tuning workflow for {db_path}")
@@ -288,7 +300,7 @@ async def finetune_start(db_path, model, output_dir, system_prompt, max_examples
 
         # Parse provider and method enums
         provider_enum = FineTuningProvider(provider)
-        method_enum = FineTuningMethod(method)
+        FineTuningMethod(method)  # validates the method name
 
         # Prepare hyperparameters
         hyperparameters = {}
@@ -319,35 +331,35 @@ async def finetune_start(db_path, model, output_dir, system_prompt, max_examples
             hyperparameters=hyperparameters if hyperparameters else None,
             suffix=suffix,
             wait_for_completion=wait,
-            provider=provider_enum
+            provider=provider_enum,
         )
 
-        print("\n" + "="*60)
+        print("\n" + "=" * 60)
         print("🎉 FINE-TUNING WORKFLOW COMPLETED")
-        print("="*60)
+        print("=" * 60)
 
-        print(f"\n📊 Dataset Statistics:")
+        print("\n📊 Dataset Statistics:")
         print(f"   Total examples: {result['dataset_info']['total_examples']}")
         print(f"   Training examples: {result['dataset_info']['training_examples']}")
         print(f"   Validation examples: {result['dataset_info']['validation_examples']}")
         print(f"   Valid lines: {result['training_stats']['valid_lines']}")
         print(f"   Average tokens per example: {result['training_stats']['avg_tokens']:.1f}")
 
-        print(f"\n🔧 Fine-tuning Job:")
+        print("\n🔧 Fine-tuning Job:")
         print(f"   Job ID: {result['job_id']}")
         print(f"   Provider: {result['provider']}")
         print(f"   Base Model: {result['model']}")
         print(f"   Suffix: {result['suffix']}")
 
-        if 'fine_tuned_model' in result:
-            print(f"\n✅ Completed Model:")
+        if "fine_tuned_model" in result:
+            print("\n✅ Completed Model:")
             print(f"   Model ID: {result['fine_tuned_model']}")
             print(f"   Status: {result['status']}")
-            print(f"\n💡 Usage:")
+            print("\n💡 Usage:")
             print(f"   Update your program YAML to use: {result['fine_tuned_model']}")
             print(f"   Or use --model {result['fine_tuned_model']} with CLI")
         else:
-            print(f"\n⏳ Job Status: In Progress")
+            print("\n⏳ Job Status: In Progress")
             print(f"   Use 'llmprogram finetune status {result['job_id']}' to check progress")
 
     except Exception as e:
@@ -391,14 +403,14 @@ async def finetune_status(job_id, provider, api_key):
             print(f"   Download URL: {job.download_url}")
 
         if job.status.value == "succeeded":
-            print(f"\n🎉 Fine-tuning completed successfully!")
+            print("\n🎉 Fine-tuning completed successfully!")
             print(f"💡 Use model '{job.model_id}' in your programs")
         elif job.status.value == "failed":
-            print(f"\n❌ Fine-tuning failed")
+            print("\n❌ Fine-tuning failed")
             if job.error_message:
                 print(f"   Error: {job.error_message}")
         elif job.status.value in ["running", "pending"]:
-            print(f"\n⏳ Fine-tuning in progress...")
+            print("\n⏳ Fine-tuning in progress...")
 
     except Exception as e:
         print(f"❌ Error: {str(e)}", file=sys.stderr)
@@ -433,7 +445,9 @@ async def finetune_list(provider, api_key):
 
         for job in jobs:
             fine_tuned = job.model_id or "In progress"
-            print(f"{job.job_id:<25} {job.status.value:<12} {job.model_config.base_model:<20} {fine_tuned:<30}")
+            print(
+                f"{job.job_id:<25} {job.status.value:<12} {job.model_config.base_model:<20} {fine_tuned:<30}"
+            )
 
     except Exception as e:
         print(f"❌ Error: {str(e)}", file=sys.stderr)
@@ -474,33 +488,35 @@ def validate_dataset(file_path):
         validator = DatasetValidator()
         stats = validator.validate_jsonl_format(file_path)
 
-        print("\n" + "="*50)
+        print("\n" + "=" * 50)
         print("📊 DATASET VALIDATION RESULTS")
-        print("="*50)
+        print("=" * 50)
 
-        print(f"\n📈 Statistics:")
+        print("\n📈 Statistics:")
         print(f"   Total lines: {stats['total_lines']}")
         print(f"   Valid lines: {stats['valid_lines']}")
         print(f"   Invalid lines: {stats['invalid_lines']}")
         print(f"   Average tokens: {stats['avg_tokens']:.1f}")
-        print(f"   Token range: {stats['token_distribution']['min']} - {stats['token_distribution']['max']}")
+        print(
+            f"   Token range: {stats['token_distribution']['min']} - {stats['token_distribution']['max']}"
+        )
 
-        if stats['warnings']:
+        if stats["warnings"]:
             print(f"\n⚠️  Warnings ({len(stats['warnings'])}):")
-            for warning in stats['warnings'][:5]:  # Show first 5
+            for warning in stats["warnings"][:5]:  # Show first 5
                 print(f"   {warning}")
-            if len(stats['warnings']) > 5:
+            if len(stats["warnings"]) > 5:
                 print(f"   ... and {len(stats['warnings']) - 5} more")
 
-        if stats['errors']:
+        if stats["errors"]:
             print(f"\n❌ Errors ({len(stats['errors'])}):")
-            for error in stats['errors'][:5]:  # Show first 5
+            for error in stats["errors"][:5]:  # Show first 5
                 print(f"   {error}")
-            if len(stats['errors']) > 5:
+            if len(stats["errors"]) > 5:
                 print(f"   ... and {len(stats['errors']) - 5} more")
-            print(f"\n💡 Fix these errors before fine-tuning")
+            print("\n💡 Fix these errors before fine-tuning")
         else:
-            print(f"\n✅ Dataset validation passed!")
+            print("\n✅ Dataset validation passed!")
             print(f"💡 Ready for fine-tuning with {stats['valid_lines']} examples")
 
     except Exception as e:
@@ -509,82 +525,199 @@ def validate_dataset(file_path):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='LLM Program CLI')
-    subparsers = parser.add_subparsers(dest='command')
+    parser = argparse.ArgumentParser(description="LLM Program CLI")
+    subparsers = parser.add_subparsers(dest="command")
 
     # generate-dataset command
-    parser_generate_dataset = subparsers.add_parser('generate-dataset', help='Generate an instruction dataset for LLM fine-tuning.')
-    parser_generate_dataset.add_argument('database_path', help='The path to the SQLite database file.')
-    parser_generate_dataset.add_argument('output_path', help='The path to write the generated dataset to.')
+    parser_generate_dataset = subparsers.add_parser(
+        "generate-dataset", help="Generate an instruction dataset for LLM fine-tuning."
+    )
+    parser_generate_dataset.add_argument(
+        "database_path", help="The path to the SQLite database file."
+    )
+    parser_generate_dataset.add_argument(
+        "output_path", help="The path to write the generated dataset to."
+    )
 
     # run command
-    parser_run = subparsers.add_parser('run', help='Run an LLM program with inputs.')
-    parser_run.add_argument('program_path', help='The path to the program YAML file.')
-    parser_run.add_argument('--inputs', '-i', help='Path to JSON/YAML file containing inputs.')
-    parser_run.add_argument('--output', '-o', help='Path to output file (default: stdout).')
-    parser_run.add_argument('--stream', '-s', action='store_true', help='Stream the response.')
-    parser_run.add_argument('--input-json', help='JSON string of inputs.')
+    parser_run = subparsers.add_parser("run", help="Run an LLM program with inputs.")
+    parser_run.add_argument("program_path", help="The path to the program YAML file.")
+    parser_run.add_argument("--inputs", "-i", help="Path to JSON/YAML file containing inputs.")
+    parser_run.add_argument("--output", "-o", help="Path to output file (default: stdout).")
+    parser_run.add_argument("--stream", "-s", action="store_true", help="Stream the response.")
+    parser_run.add_argument("--input-json", help="JSON string of inputs.")
 
     # generate-yaml command
-    parser_generate_yaml = subparsers.add_parser('generate-yaml', help='Generate an LLM program YAML file based on description.')
-    parser_generate_yaml.add_argument('description', help='Description of what the LLM program should do.')
-    parser_generate_yaml.add_argument('--example-input', help='Example of the input the program will receive.')
-    parser_generate_yaml.add_argument('--example-output', help='Example of the output the program should generate.')
-    parser_generate_yaml.add_argument('--output', '-o', help='Path to output YAML file (default: stdout).')
-    parser_generate_yaml.add_argument('--api-key', help='OpenAI API key (optional, defaults to OPENAI_API_KEY env var).')
+    parser_generate_yaml = subparsers.add_parser(
+        "generate-yaml", help="Generate an LLM program YAML file based on description."
+    )
+    parser_generate_yaml.add_argument(
+        "description", help="Description of what the LLM program should do."
+    )
+    parser_generate_yaml.add_argument(
+        "--example-input", help="Example of the input the program will receive."
+    )
+    parser_generate_yaml.add_argument(
+        "--example-output", help="Example of the output the program should generate."
+    )
+    parser_generate_yaml.add_argument(
+        "--output", "-o", help="Path to output YAML file (default: stdout)."
+    )
+    parser_generate_yaml.add_argument(
+        "--api-key", help="OpenAI API key (optional, defaults to OPENAI_API_KEY env var)."
+    )
 
     # analytics command
-    parser_analytics = subparsers.add_parser('analytics', help='Show analytics data.')
-    parser_analytics.add_argument('--db-path', default='llmprogram_analytics.duckdb', help='Path to the analytics database.')
-    parser_analytics.add_argument('--program', help='Filter by program name.')
-    parser_analytics.add_argument('--model', help='Filter by model name.')
+    parser_analytics = subparsers.add_parser("analytics", help="Show analytics data.")
+    parser_analytics.add_argument(
+        "--db-path", default="llmprogram_analytics.duckdb", help="Path to the analytics database."
+    )
+    parser_analytics.add_argument("--program", help="Filter by program name.")
+    parser_analytics.add_argument("--model", help="Filter by model name.")
 
     # finetune command with subcommands
-    parser_finetune = subparsers.add_parser('finetune', help='Fine-tune models using program data.')
-    finetune_subparsers = parser_finetune.add_subparsers(dest='finetune_command')
+    parser_finetune = subparsers.add_parser("finetune", help="Fine-tune models using program data.")
+    finetune_subparsers = parser_finetune.add_subparsers(dest="finetune_command")
 
     # finetune start
-    parser_ft_start = finetune_subparsers.add_parser('start', help='Start fine-tuning from program database.')
-    parser_ft_start.add_argument('db_path', help='Path to program database (.db file).')
-    parser_ft_start.add_argument('--model', default='gpt-3.5-turbo', help='Base model to fine-tune (default: gpt-3.5-turbo).')
-    parser_ft_start.add_argument('--provider', default='openai', choices=['openai', 'together', 'cohere', 'huggingface', 'anthropic_bedrock', 'azure_openai', 'google_vertex', 'aws_bedrock', 'replicate'], help='Fine-tuning provider (default: openai).')
-    parser_ft_start.add_argument('--method', default='supervised_fine_tuning', choices=['supervised_fine_tuning', 'direct_preference_optimization', 'reinforcement_fine_tuning', 'lora', 'qlora', 'continued_pretraining', 'distillation'], help='Fine-tuning method (default: supervised_fine_tuning).')
-    parser_ft_start.add_argument('--api-key', help='API key for the provider (defaults to appropriate env var).')
-    parser_ft_start.add_argument('--output-dir', default='./finetuning', help='Output directory for dataset files.')
-    parser_ft_start.add_argument('--system-prompt', help='Custom system prompt for the fine-tuned model.')
-    parser_ft_start.add_argument('--max-examples', type=int, help='Maximum number of examples to use.')
-    parser_ft_start.add_argument('--n-epochs', type=int, help='Number of training epochs.')
-    parser_ft_start.add_argument('--batch-size', type=int, help='Training batch size.')
-    parser_ft_start.add_argument('--learning-rate', type=float, help='Learning rate multiplier.')
-    parser_ft_start.add_argument('--suffix', help='Suffix for the fine-tuned model name.')
-    parser_ft_start.add_argument('--no-wait', action='store_true', help='Don\'t wait for completion.')
+    parser_ft_start = finetune_subparsers.add_parser(
+        "start", help="Start fine-tuning from program database."
+    )
+    parser_ft_start.add_argument("db_path", help="Path to program database (.db file).")
+    parser_ft_start.add_argument(
+        "--model", default="gpt-3.5-turbo", help="Base model to fine-tune (default: gpt-3.5-turbo)."
+    )
+    parser_ft_start.add_argument(
+        "--provider",
+        default="openai",
+        choices=[
+            "openai",
+            "together",
+            "cohere",
+            "huggingface",
+            "anthropic_bedrock",
+            "azure_openai",
+            "google_vertex",
+            "aws_bedrock",
+            "replicate",
+        ],
+        help="Fine-tuning provider (default: openai).",
+    )
+    parser_ft_start.add_argument(
+        "--method",
+        default="supervised_fine_tuning",
+        choices=[
+            "supervised_fine_tuning",
+            "direct_preference_optimization",
+            "reinforcement_fine_tuning",
+            "lora",
+            "qlora",
+            "continued_pretraining",
+            "distillation",
+        ],
+        help="Fine-tuning method (default: supervised_fine_tuning).",
+    )
+    parser_ft_start.add_argument(
+        "--api-key", help="API key for the provider (defaults to appropriate env var)."
+    )
+    parser_ft_start.add_argument(
+        "--output-dir", default="./finetuning", help="Output directory for dataset files."
+    )
+    parser_ft_start.add_argument(
+        "--system-prompt", help="Custom system prompt for the fine-tuned model."
+    )
+    parser_ft_start.add_argument(
+        "--max-examples", type=int, help="Maximum number of examples to use."
+    )
+    parser_ft_start.add_argument("--n-epochs", type=int, help="Number of training epochs.")
+    parser_ft_start.add_argument("--batch-size", type=int, help="Training batch size.")
+    parser_ft_start.add_argument("--learning-rate", type=float, help="Learning rate multiplier.")
+    parser_ft_start.add_argument("--suffix", help="Suffix for the fine-tuned model name.")
+    parser_ft_start.add_argument(
+        "--no-wait", action="store_true", help="Don't wait for completion."
+    )
 
     # finetune status
-    parser_ft_status = finetune_subparsers.add_parser('status', help='Check fine-tuning job status.')
-    parser_ft_status.add_argument('job_id', help='Fine-tuning job ID.')
-    parser_ft_status.add_argument('--provider', default='openai', choices=['openai', 'together', 'cohere', 'huggingface', 'anthropic_bedrock', 'azure_openai', 'google_vertex', 'aws_bedrock', 'replicate'], help='Fine-tuning provider (default: openai).')
-    parser_ft_status.add_argument('--api-key', help='API key for the provider (defaults to appropriate env var).')
+    parser_ft_status = finetune_subparsers.add_parser(
+        "status", help="Check fine-tuning job status."
+    )
+    parser_ft_status.add_argument("job_id", help="Fine-tuning job ID.")
+    parser_ft_status.add_argument(
+        "--provider",
+        default="openai",
+        choices=[
+            "openai",
+            "together",
+            "cohere",
+            "huggingface",
+            "anthropic_bedrock",
+            "azure_openai",
+            "google_vertex",
+            "aws_bedrock",
+            "replicate",
+        ],
+        help="Fine-tuning provider (default: openai).",
+    )
+    parser_ft_status.add_argument(
+        "--api-key", help="API key for the provider (defaults to appropriate env var)."
+    )
 
     # finetune list
-    parser_ft_list = finetune_subparsers.add_parser('list', help='List recent fine-tuning jobs.')
-    parser_ft_list.add_argument('--provider', default='openai', choices=['openai', 'together', 'cohere', 'huggingface', 'anthropic_bedrock', 'azure_openai', 'google_vertex', 'aws_bedrock', 'replicate'], help='Fine-tuning provider (default: openai).')
-    parser_ft_list.add_argument('--api-key', help='API key for the provider (defaults to appropriate env var).')
+    parser_ft_list = finetune_subparsers.add_parser("list", help="List recent fine-tuning jobs.")
+    parser_ft_list.add_argument(
+        "--provider",
+        default="openai",
+        choices=[
+            "openai",
+            "together",
+            "cohere",
+            "huggingface",
+            "anthropic_bedrock",
+            "azure_openai",
+            "google_vertex",
+            "aws_bedrock",
+            "replicate",
+        ],
+        help="Fine-tuning provider (default: openai).",
+    )
+    parser_ft_list.add_argument(
+        "--api-key", help="API key for the provider (defaults to appropriate env var)."
+    )
 
     # finetune cancel
-    parser_ft_cancel = finetune_subparsers.add_parser('cancel', help='Cancel a fine-tuning job.')
-    parser_ft_cancel.add_argument('job_id', help='Fine-tuning job ID to cancel.')
-    parser_ft_cancel.add_argument('--provider', default='openai', choices=['openai', 'together', 'cohere', 'huggingface', 'anthropic_bedrock', 'azure_openai', 'google_vertex', 'aws_bedrock', 'replicate'], help='Fine-tuning provider (default: openai).')
-    parser_ft_cancel.add_argument('--api-key', help='API key for the provider (defaults to appropriate env var).')
+    parser_ft_cancel = finetune_subparsers.add_parser("cancel", help="Cancel a fine-tuning job.")
+    parser_ft_cancel.add_argument("job_id", help="Fine-tuning job ID to cancel.")
+    parser_ft_cancel.add_argument(
+        "--provider",
+        default="openai",
+        choices=[
+            "openai",
+            "together",
+            "cohere",
+            "huggingface",
+            "anthropic_bedrock",
+            "azure_openai",
+            "google_vertex",
+            "aws_bedrock",
+            "replicate",
+        ],
+        help="Fine-tuning provider (default: openai).",
+    )
+    parser_ft_cancel.add_argument(
+        "--api-key", help="API key for the provider (defaults to appropriate env var)."
+    )
 
     # validate-dataset command
-    parser_validate = subparsers.add_parser('validate-dataset', help='Validate a JSONL dataset for fine-tuning.')
-    parser_validate.add_argument('file_path', help='Path to the JSONL dataset file.')
+    parser_validate = subparsers.add_parser(
+        "validate-dataset", help="Validate a JSONL dataset for fine-tuning."
+    )
+    parser_validate.add_argument("file_path", help="Path to the JSONL dataset file.")
 
     args = parser.parse_args()
 
-    if args.command == 'generate-dataset':
+    if args.command == "generate-dataset":
         generate_dataset(args.database_path, args.output_path)
-    elif args.command == 'run':
+    elif args.command == "run":
         # Handle inputs
         inputs = {}
         if args.input_json:
@@ -595,110 +728,125 @@ def main():
             # Try to read from stdin if no input file is provided
             if not sys.stdin.isatty():
                 inputs = json.load(sys.stdin)
-        
+
         # Run the program
         asyncio.run(run_program(args.program_path, inputs, args.output, args.stream))
-    elif args.command == 'generate-yaml':
+    elif args.command == "generate-yaml":
         # Generate YAML program
-        asyncio.run(generate_yaml_program(
-            args.description, 
-            args.example_input, 
-            args.example_output, 
-            args.output,
-            args.api_key
-        ))
-    elif args.command == 'analytics':
+        asyncio.run(
+            generate_yaml_program(
+                args.description, args.example_input, args.example_output, args.output, args.api_key
+            )
+        )
+    elif args.command == "analytics":
         # Show analytics
         asyncio.run(show_analytics(args.db_path, args.program, args.model))
-    elif args.command == 'finetune':
-        if args.finetune_command == 'start':
+    elif args.command == "finetune":
+        if args.finetune_command == "start":
             # Get API key from args or environment
             api_key = args.api_key
             if not api_key:
                 import os
-                if args.provider == 'openai':
-                    api_key = os.getenv('OPENAI_API_KEY')
-                elif args.provider == 'together':
-                    api_key = os.getenv('TOGETHER_API_KEY')
+
+                if args.provider == "openai":
+                    api_key = os.getenv("OPENAI_API_KEY")
+                elif args.provider == "together":
+                    api_key = os.getenv("TOGETHER_API_KEY")
                 # Add other providers as needed
 
             if not api_key:
-                print(f"❌ Error: API key required for {args.provider}. Set --api-key or appropriate environment variable.", file=sys.stderr)
+                print(
+                    f"❌ Error: API key required for {args.provider}. Set --api-key or appropriate environment variable.",
+                    file=sys.stderr,
+                )
                 sys.exit(1)
 
             # Start fine-tuning
-            asyncio.run(finetune_start(
-                args.db_path,
-                args.model,
-                args.output_dir,
-                args.system_prompt,
-                args.max_examples,
-                args.n_epochs,
-                args.batch_size,
-                args.learning_rate,
-                args.suffix,
-                not args.no_wait,
-                args.provider,
-                args.method,
-                api_key
-            ))
-        elif args.finetune_command == 'status':
+            asyncio.run(
+                finetune_start(
+                    args.db_path,
+                    args.model,
+                    args.output_dir,
+                    args.system_prompt,
+                    args.max_examples,
+                    args.n_epochs,
+                    args.batch_size,
+                    args.learning_rate,
+                    args.suffix,
+                    not args.no_wait,
+                    args.provider,
+                    args.method,
+                    api_key,
+                )
+            )
+        elif args.finetune_command == "status":
             # Get API key from args or environment
             api_key = args.api_key
             if not api_key:
                 import os
-                if args.provider == 'openai':
-                    api_key = os.getenv('OPENAI_API_KEY')
-                elif args.provider == 'together':
-                    api_key = os.getenv('TOGETHER_API_KEY')
+
+                if args.provider == "openai":
+                    api_key = os.getenv("OPENAI_API_KEY")
+                elif args.provider == "together":
+                    api_key = os.getenv("TOGETHER_API_KEY")
 
             if not api_key:
-                print(f"❌ Error: API key required for {args.provider}. Set --api-key or appropriate environment variable.", file=sys.stderr)
+                print(
+                    f"❌ Error: API key required for {args.provider}. Set --api-key or appropriate environment variable.",
+                    file=sys.stderr,
+                )
                 sys.exit(1)
 
             # Check job status
             asyncio.run(finetune_status(args.job_id, args.provider, api_key))
-        elif args.finetune_command == 'list':
+        elif args.finetune_command == "list":
             # Get API key from args or environment
             api_key = args.api_key
             if not api_key:
                 import os
-                if args.provider == 'openai':
-                    api_key = os.getenv('OPENAI_API_KEY')
-                elif args.provider == 'together':
-                    api_key = os.getenv('TOGETHER_API_KEY')
+
+                if args.provider == "openai":
+                    api_key = os.getenv("OPENAI_API_KEY")
+                elif args.provider == "together":
+                    api_key = os.getenv("TOGETHER_API_KEY")
 
             if not api_key:
-                print(f"❌ Error: API key required for {args.provider}. Set --api-key or appropriate environment variable.", file=sys.stderr)
+                print(
+                    f"❌ Error: API key required for {args.provider}. Set --api-key or appropriate environment variable.",
+                    file=sys.stderr,
+                )
                 sys.exit(1)
 
             # List jobs
             asyncio.run(finetune_list(args.provider, api_key))
-        elif args.finetune_command == 'cancel':
+        elif args.finetune_command == "cancel":
             # Get API key from args or environment
             api_key = args.api_key
             if not api_key:
                 import os
-                if args.provider == 'openai':
-                    api_key = os.getenv('OPENAI_API_KEY')
-                elif args.provider == 'together':
-                    api_key = os.getenv('TOGETHER_API_KEY')
+
+                if args.provider == "openai":
+                    api_key = os.getenv("OPENAI_API_KEY")
+                elif args.provider == "together":
+                    api_key = os.getenv("TOGETHER_API_KEY")
 
             if not api_key:
-                print(f"❌ Error: API key required for {args.provider}. Set --api-key or appropriate environment variable.", file=sys.stderr)
+                print(
+                    f"❌ Error: API key required for {args.provider}. Set --api-key or appropriate environment variable.",
+                    file=sys.stderr,
+                )
                 sys.exit(1)
 
             # Cancel job
             asyncio.run(finetune_cancel(args.job_id, args.provider, api_key))
         else:
             parser_finetune.print_help()
-    elif args.command == 'validate-dataset':
+    elif args.command == "validate-dataset":
         # Validate dataset
         validate_dataset(args.file_path)
     else:
         parser.print_help()
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
-

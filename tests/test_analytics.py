@@ -2,12 +2,11 @@
 
 import asyncio
 import tempfile
-from pathlib import Path
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 
-from llmprogram.analytics import AnalyticsEngine, get_analytics_engine, close_analytics_engine
+from llmprogram.analytics import AnalyticsEngine, close_analytics_engine, get_analytics_engine
 
 
 class TestAnalyticsEngine:
@@ -23,8 +22,8 @@ class TestAnalyticsEngine:
     @pytest.fixture
     def analytics_engine_with_mock(self, temp_db_path):
         """Create analytics engine with mocked DuckDB."""
-        with patch('llmprogram.analytics.DUCKDB_AVAILABLE', True):
-            with patch('llmprogram.analytics.duckdb') as mock_duckdb:
+        with patch("llmprogram.analytics.DUCKDB_AVAILABLE", True):
+            with patch("llmprogram.analytics.duckdb") as mock_duckdb:
                 mock_conn = MagicMock()
                 mock_duckdb.connect.return_value = mock_conn
 
@@ -44,7 +43,7 @@ class TestAnalyticsEngine:
 
     def test_init_duckdb_not_available(self, temp_db_path):
         """Test initialization when DuckDB is not available."""
-        with patch('llmprogram.analytics.DUCKDB_AVAILABLE', False):
+        with patch("llmprogram.analytics.DUCKDB_AVAILABLE", False):
             engine = AnalyticsEngine(temp_db_path)
             assert not engine._available
 
@@ -56,8 +55,8 @@ class TestAnalyticsEngine:
 
     def test_init_database_error(self, temp_db_path):
         """Test initialization with database error."""
-        with patch('llmprogram.analytics.DUCKDB_AVAILABLE', True):
-            with patch('llmprogram.analytics.duckdb.connect', side_effect=Exception("DB Error")):
+        with patch("llmprogram.analytics.DUCKDB_AVAILABLE", True):
+            with patch("llmprogram.analytics.duckdb.connect", side_effect=Exception("DB Error")):
                 engine = AnalyticsEngine(temp_db_path)
                 assert not engine._available
 
@@ -74,7 +73,7 @@ class TestAnalyticsEngine:
             total_tokens=150,
             execution_time_ms=1500,
             cache_hit=False,
-            user_id="test_user"
+            user_id="test_user",
         )
 
         # Wait for queue processing
@@ -93,7 +92,7 @@ class TestAnalyticsEngine:
             execution_time_ms=1500,
             success=True,
             user_id="test_user",
-            input_params={"text": "hello"}
+            input_params={"text": "hello"},
         )
 
         # Wait for queue processing
@@ -114,7 +113,7 @@ class TestAnalyticsEngine:
             completion_tokens=50,
             total_tokens=150,
             user_id="test_user",
-            cost_estimate=0.001
+            cost_estimate=0.001,
         )
 
         # Wait for queue processing
@@ -139,7 +138,7 @@ class TestAnalyticsEngine:
             "execution_time_ms": 1500,
             "cache_hit": False,
             "user_id": "test_user",
-            "metadata": {}
+            "metadata": {},
         }
 
         engine._process_event(event)
@@ -161,7 +160,7 @@ class TestAnalyticsEngine:
             "success": True,
             "error_message": None,
             "user_id": "test_user",
-            "input_params": {"text": "hello"}
+            "input_params": {"text": "hello"},
         }
 
         engine._process_event(event)
@@ -184,7 +183,7 @@ class TestAnalyticsEngine:
             "completion_tokens": 50,
             "total_tokens": 150,
             "user_id": "test_user",
-            "cost_estimate": 0.001
+            "cost_estimate": 0.001,
         }
 
         engine._process_event(event)
@@ -199,9 +198,7 @@ class TestAnalyticsEngine:
         engine = analytics_engine_with_mock
 
         # Mock query results
-        mock_results = [
-            ("test_program", "gpt-3.5-turbo", 10, 1000, 500, 1500, 1200.0, 2, 3)
-        ]
+        mock_results = [("test_program", "gpt-3.5-turbo", 10, 1000, 500, 1500, 1200.0, 2, 3)]
         engine._mock_conn.execute.return_value.fetchall.return_value = mock_results
 
         stats = await engine.get_llm_call_stats()
@@ -221,7 +218,7 @@ class TestAnalyticsEngine:
             program_name="specific_program",
             model_name="gpt-4",
             start_date="2023-01-01",
-            end_date="2023-12-31"
+            end_date="2023-12-31",
         )
 
         # Verify SQL query was called with parameters
@@ -237,9 +234,7 @@ class TestAnalyticsEngine:
         engine = analytics_engine_with_mock
 
         # Mock query results
-        mock_results = [
-            ("test_program", 10, 9, 1, 1200.0, 3)
-        ]
+        mock_results = [("test_program", 10, 9, 1, 1200.0, 3)]
         engine._mock_conn.execute.return_value.fetchall.return_value = mock_results
 
         stats = await engine.get_program_usage_stats()
@@ -254,9 +249,7 @@ class TestAnalyticsEngine:
         engine = analytics_engine_with_mock
 
         # Mock query results
-        mock_results = [
-            ("test_program", "gpt-3.5-turbo", 1000, 500, 1500, 0.05, 3)
-        ]
+        mock_results = [("test_program", "gpt-3.5-turbo", 1000, 500, 1500, 0.05, 3)]
         engine._mock_conn.execute.return_value.fetchall.return_value = mock_results
 
         stats = await engine.get_token_usage_stats()
@@ -267,7 +260,7 @@ class TestAnalyticsEngine:
 
     def test_stats_methods_unavailable(self, temp_db_path):
         """Test stats methods when analytics is unavailable."""
-        with patch('llmprogram.analytics.DUCKDB_AVAILABLE', False):
+        with patch("llmprogram.analytics.DUCKDB_AVAILABLE", False):
             engine = AnalyticsEngine(temp_db_path)
 
             # Should return empty lists
@@ -278,7 +271,7 @@ class TestAnalyticsEngine:
     @pytest.mark.asyncio
     async def test_track_methods_unavailable(self, temp_db_path):
         """Test tracking methods when analytics is unavailable."""
-        with patch('llmprogram.analytics.DUCKDB_AVAILABLE', False):
+        with patch("llmprogram.analytics.DUCKDB_AVAILABLE", False):
             engine = AnalyticsEngine(temp_db_path)
 
             # Should not raise errors
@@ -324,7 +317,7 @@ class TestGlobalAnalyticsEngine:
     @pytest.mark.asyncio
     async def test_get_analytics_engine_singleton(self):
         """Test that get_analytics_engine returns singleton."""
-        with patch('llmprogram.analytics.AnalyticsEngine') as mock_engine_class:
+        with patch("llmprogram.analytics.AnalyticsEngine") as mock_engine_class:
             mock_instance = MagicMock()
             mock_engine_class.return_value = mock_instance
 
@@ -339,7 +332,7 @@ class TestGlobalAnalyticsEngine:
     @pytest.mark.asyncio
     async def test_close_analytics_engine(self):
         """Test closing global analytics engine."""
-        with patch('llmprogram.analytics.AnalyticsEngine') as mock_engine_class:
+        with patch("llmprogram.analytics.AnalyticsEngine") as mock_engine_class:
             mock_instance = MagicMock()
             mock_instance.close = MagicMock()
             mock_engine_class.return_value = mock_instance
@@ -356,7 +349,7 @@ class TestGlobalAnalyticsEngine:
     @pytest.mark.asyncio
     async def test_get_analytics_engine_after_close(self):
         """Test getting analytics engine after closing."""
-        with patch('llmprogram.analytics.AnalyticsEngine') as mock_engine_class:
+        with patch("llmprogram.analytics.AnalyticsEngine") as mock_engine_class:
             mock_instance = MagicMock()
             mock_instance.close = MagicMock()
             mock_engine_class.return_value = mock_instance
@@ -388,13 +381,11 @@ class TestAnalyticsIntegration:
             prompt_tokens=100,
             completion_tokens=50,
             total_tokens=150,
-            execution_time_ms=1500
+            execution_time_ms=1500,
         )
 
         await engine.track_program_usage(
-            program_name="test_program",
-            execution_time_ms=1500,
-            success=True
+            program_name="test_program", execution_time_ms=1500, success=True
         )
 
         await engine.track_token_usage(
@@ -402,7 +393,7 @@ class TestAnalyticsIntegration:
             model_name="gpt-3.5-turbo",
             prompt_tokens=100,
             completion_tokens=50,
-            total_tokens=150
+            total_tokens=150,
         )
 
         # Wait for processing

@@ -4,7 +4,6 @@ import json
 from collections.abc import AsyncIterator
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Optional
 from unittest.mock import AsyncMock, call, patch
 
 import pytest
@@ -18,13 +17,13 @@ async def chunks(*items: SimpleNamespace) -> AsyncIterator[SimpleNamespace]:
 
 
 def chunk(
-    *calls: SimpleNamespace, text: Optional[str] = None, finish: Optional[str] = None
+    *calls: SimpleNamespace, text: str | None = None, finish: str | None = None
 ) -> SimpleNamespace:
     delta = SimpleNamespace(content=text, tool_calls=calls or None)
     return SimpleNamespace(choices=[SimpleNamespace(delta=delta, finish_reason=finish)])
 
 
-def part(index: int, args: str, identifier: Optional[str] = None) -> SimpleNamespace:
+def part(index: int, args: str, identifier: str | None = None) -> SimpleNamespace:
     function = SimpleNamespace(name="lookup" if identifier else None, arguments=args)
     return SimpleNamespace(index=index, id=identifier, function=function)
 
@@ -130,7 +129,7 @@ async def test_tool_error_reaches_model(program: LLMProgram) -> None:
 
 
 @pytest.mark.parametrize("finish", [None, "length"])
-async def test_unfinished_call_never_runs(program: LLMProgram, finish: Optional[str]) -> None:
+async def test_unfinished_call_never_runs(program: LLMProgram, finish: str | None) -> None:
     lookup = AsyncMock(return_value=1)
     program.tools = [{"name": "lookup", "function": lookup}]
     create = program.client.chat.completions.create

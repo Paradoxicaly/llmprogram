@@ -2,7 +2,6 @@
 """Example script demonstrating the question answerer program."""
 
 import asyncio
-import json
 from pathlib import Path
 
 from llmprogram import LLMProgram
@@ -42,20 +41,11 @@ async def main():
     questions = [
         {
             "question": "How much carbon dioxide does the Amazon rainforest absorb annually?",
-            "style": "brief"
+            "style": "brief",
         },
-        {
-            "question": "What are the main causes of Amazon deforestation?",
-            "style": "bullet_points"
-        },
-        {
-            "question": "How many tree species are found in the Amazon?",
-            "style": "detailed"
-        },
-        {
-            "question": "What is the population of jaguars in the Amazon?",
-            "style": "detailed"
-        }
+        {"question": "What are the main causes of Amazon deforestation?", "style": "bullet_points"},
+        {"question": "How many tree species are found in the Amazon?", "style": "detailed"},
+        {"question": "What is the population of jaguars in the Amazon?", "style": "detailed"},
     ]
 
     print("🔄 Initializing question answerer...")
@@ -70,47 +60,49 @@ async def main():
                 print(f"{'='*60}")
 
                 result = await program(
-                    question=q_data['question'],
-                    context=context,
-                    answer_style=q_data['style']
+                    question=q_data["question"], context=context, answer_style=q_data["style"]
                 )
 
                 # Display answer
-                print(f"\n📝 Answer:")
+                print("\n📝 Answer:")
                 print(f"   {result['answer']}")
 
                 # Display confidence and answerability
-                confidence_emoji = "🟢" if result['confidence'] > 0.8 else "🟡" if result['confidence'] > 0.5 else "🔴"
-                answerable_emoji = "✅" if result['answerable'] else "❌"
+                confidence_emoji = (
+                    "🟢"
+                    if result["confidence"] > 0.8
+                    else "🟡" if result["confidence"] > 0.5 else "🔴"
+                )
+                answerable_emoji = "✅" if result["answerable"] else "❌"
 
-                print(f"\n📊 Assessment:")
+                print("\n📊 Assessment:")
                 print(f"   {answerable_emoji} Answerable: {result['answerable']}")
                 print(f"   {confidence_emoji} Confidence: {result['confidence']:.1%}")
 
                 # Display citations
-                if result.get('citations'):
-                    print(f"\n📚 Citations:")
-                    for j, citation in enumerate(result['citations'], 1):
+                if result.get("citations"):
+                    print("\n📚 Citations:")
+                    for j, citation in enumerate(result["citations"], 1):
                         print(f"   {j}. \"{citation['quote']}\"")
-                        if citation.get('relevance'):
+                        if citation.get("relevance"):
                             print(f"      → {citation['relevance']}")
 
                 # Display limitations
-                if result.get('limitations'):
-                    print(f"\n⚠️  Limitations:")
+                if result.get("limitations"):
+                    print("\n⚠️  Limitations:")
                     print(f"   {result['limitations']}")
 
                 # Display related information
-                if result.get('related_info'):
-                    print(f"\n💡 Related Information:")
-                    for info in result['related_info']:
+                if result.get("related_info"):
+                    print("\n💡 Related Information:")
+                    for info in result["related_info"]:
                         print(f"   • {info}")
 
                 print()  # Add spacing between questions
 
             # Get program metrics
             metrics = program.get_metrics()
-            print(f"⚡ Performance Summary:")
+            print("⚡ Performance Summary:")
             print(f"   Total questions answered: {metrics['total_calls']}")
             print(f"   Cache hits: {metrics['cache_hits']}")
             print(f"   Average response time: {metrics['avg_response_time']:.2f}s")

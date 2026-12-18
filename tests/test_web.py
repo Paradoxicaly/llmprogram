@@ -1,13 +1,10 @@
 """Tests for web API functionality."""
 
-import json
-import tempfile
-from pathlib import Path
-from unittest.mock import patch, AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from fastapi.testclient import TestClient
 import yaml
+from fastapi.testclient import TestClient
 
 from llmprogram.web import create_app, load_programs_from_directory
 
@@ -21,15 +18,15 @@ class TestLoadProgramsFromDirectory:
         program1_path = temp_dir / "program1.yaml"
         program2_path = temp_dir / "program2.yml"
 
-        with open(program1_path, 'w') as f:
+        with open(program1_path, "w") as f:
             yaml.dump(sample_program_config, f)
 
         config2 = sample_program_config.copy()
         config2["name"] = "program2"
-        with open(program2_path, 'w') as f:
+        with open(program2_path, "w") as f:
             yaml.dump(config2, f)
 
-        with patch('llmprogram.web.LLMProgram') as mock_program_class:
+        with patch("llmprogram.web.LLMProgram") as mock_program_class:
             mock_program_class.return_value = MagicMock()
             programs = load_programs_from_directory(str(temp_dir))
 
@@ -51,15 +48,16 @@ class TestLoadProgramsFromDirectory:
         """Test loading with some invalid YAML files."""
         # Create valid program
         valid_path = temp_dir / "valid.yaml"
-        with open(valid_path, 'w') as f:
+        with open(valid_path, "w") as f:
             yaml.dump(sample_program_config, f)
 
         # Create invalid program
         invalid_path = temp_dir / "invalid.yaml"
-        with open(invalid_path, 'w') as f:
+        with open(invalid_path, "w") as f:
             f.write("invalid: yaml: content: [")
 
-        with patch('llmprogram.web.LLMProgram') as mock_program_class:
+        with patch("llmprogram.web.LLMProgram") as mock_program_class:
+
             def side_effect(path):
                 if "invalid" in path:
                     raise Exception("Invalid YAML")
@@ -83,25 +81,22 @@ class TestWebAPI:
         program1.config = {
             "name": "test_program",
             "description": "A test program",
-            "version": "1.0.0"
+            "version": "1.0.0",
         }
 
         program2 = MagicMock()
         program2.config = {
             "name": "another_program",
             "description": "Another test program",
-            "version": "2.0.0"
+            "version": "2.0.0",
         }
 
-        return {
-            "test_program": program1,
-            "another_program": program2
-        }
+        return {"test_program": program1, "another_program": program2}
 
     @pytest.fixture
     def test_app(self, mock_programs, temp_dir):
         """Create test FastAPI app."""
-        with patch('llmprogram.web.load_programs_from_directory', return_value=mock_programs):
+        with patch("llmprogram.web.load_programs_from_directory", return_value=mock_programs):
             app = create_app(str(temp_dir), "test_analytics.duckdb")
             return app
 
@@ -156,8 +151,7 @@ class TestWebAPI:
         mock_program.__call__ = AsyncMock(return_value={"result": "success", "log_id": "test123"})
 
         response = client.post(
-            "/programs/test_program/run",
-            json={"inputs": {"text": "Hello, world!"}}
+            "/programs/test_program/run", json={"inputs": {"text": "Hello, world!"}}
         )
 
         assert response.status_code == 200
@@ -167,10 +161,7 @@ class TestWebAPI:
 
     def test_run_program_not_found(self, client):
         """Test running nonexistent program."""
-        response = client.post(
-            "/programs/nonexistent/run",
-            json={"inputs": {"text": "Hello"}}
-        )
+        response = client.post("/programs/nonexistent/run", json={"inputs": {"text": "Hello"}})
 
         assert response.status_code == 404
 
@@ -180,10 +171,7 @@ class TestWebAPI:
         mock_program = mock_programs["test_program"]
         mock_program.__call__ = AsyncMock(side_effect=Exception("Execution failed"))
 
-        response = client.post(
-            "/programs/test_program/run",
-            json={"inputs": {"text": "Hello"}}
-        )
+        response = client.post("/programs/test_program/run", json={"inputs": {"text": "Hello"}})
 
         assert response.status_code == 500
         assert "Error running program" in response.json()["detail"]
@@ -193,10 +181,7 @@ class TestWebAPI:
         mock_program = mock_programs["test_program"]
         mock_program.__call__ = AsyncMock(return_value={"result": "success"})
 
-        response = client.post(
-            "/programs/test_program/run",
-            json={"inputs": {}}
-        )
+        response = client.post("/programs/test_program/run", json={"inputs": {}})
 
         assert response.status_code == 200
 
@@ -209,26 +194,28 @@ class TestAnalyticsEndpoints:
         """Create test client with mocked analytics."""
         mock_programs = {}
 
-        with patch('llmprogram.web.load_programs_from_directory', return_value=mock_programs):
+        with patch("llmprogram.web.load_programs_from_directory", return_value=mock_programs):
             app = create_app(str(temp_dir), "test_analytics.duckdb")
 
         return TestClient(app)
 
     def test_get_llm_call_stats(self, client_with_analytics):
         """Test LLM call statistics endpoint."""
-        mock_stats = [{
-            "program_name": "test_program",
-            "model_name": "gpt-3.5-turbo",
-            "call_count": 10,
-            "total_prompt_tokens": 100,
-            "total_completion_tokens": 50,
-            "total_tokens": 150,
-            "avg_execution_time_ms": 1500.0,
-            "cache_hits": 2,
-            "unique_users": 3
-        }]
+        mock_stats = [
+            {
+                "program_name": "test_program",
+                "model_name": "gpt-3.5-turbo",
+                "call_count": 10,
+                "total_prompt_tokens": 100,
+                "total_completion_tokens": 50,
+                "total_tokens": 150,
+                "avg_execution_time_ms": 1500.0,
+                "cache_hits": 2,
+                "unique_users": 3,
+            }
+        ]
 
-        with patch('llmprogram.web.get_analytics_engine') as mock_get_engine:
+        with patch("llmprogram.web.get_analytics_engine") as mock_get_engine:
             mock_engine = AsyncMock()
             mock_engine.get_llm_call_stats.return_value = mock_stats
             mock_get_engine.return_value = mock_engine
@@ -242,7 +229,7 @@ class TestAnalyticsEndpoints:
 
     def test_get_llm_call_stats_with_filters(self, client_with_analytics):
         """Test LLM call statistics with query parameters."""
-        with patch('llmprogram.web.get_analytics_engine') as mock_get_engine:
+        with patch("llmprogram.web.get_analytics_engine") as mock_get_engine:
             mock_engine = AsyncMock()
             mock_engine.get_llm_call_stats.return_value = []
             mock_get_engine.return_value = mock_engine
@@ -254,24 +241,23 @@ class TestAnalyticsEndpoints:
         assert response.status_code == 200
         # Verify the engine was called with filters
         mock_engine.get_llm_call_stats.assert_called_with(
-            program_name="test",
-            model_name="gpt-4",
-            start_date=None,
-            end_date=None
+            program_name="test", model_name="gpt-4", start_date=None, end_date=None
         )
 
     def test_get_program_usage_stats(self, client_with_analytics):
         """Test program usage statistics endpoint."""
-        mock_stats = [{
-            "program_name": "test_program",
-            "usage_count": 10,
-            "successful_calls": 9,
-            "failed_calls": 1,
-            "avg_execution_time_ms": 1500.0,
-            "unique_users": 3
-        }]
+        mock_stats = [
+            {
+                "program_name": "test_program",
+                "usage_count": 10,
+                "successful_calls": 9,
+                "failed_calls": 1,
+                "avg_execution_time_ms": 1500.0,
+                "unique_users": 3,
+            }
+        ]
 
-        with patch('llmprogram.web.get_analytics_engine') as mock_get_engine:
+        with patch("llmprogram.web.get_analytics_engine") as mock_get_engine:
             mock_engine = AsyncMock()
             mock_engine.get_program_usage_stats.return_value = mock_stats
             mock_get_engine.return_value = mock_engine
@@ -285,17 +271,19 @@ class TestAnalyticsEndpoints:
 
     def test_get_token_usage_stats(self, client_with_analytics):
         """Test token usage statistics endpoint."""
-        mock_stats = [{
-            "program_name": "test_program",
-            "model_name": "gpt-3.5-turbo",
-            "total_prompt_tokens": 100,
-            "total_completion_tokens": 50,
-            "total_tokens": 150,
-            "total_cost_estimate": 0.001,
-            "unique_users": 3
-        }]
+        mock_stats = [
+            {
+                "program_name": "test_program",
+                "model_name": "gpt-3.5-turbo",
+                "total_prompt_tokens": 100,
+                "total_completion_tokens": 50,
+                "total_tokens": 150,
+                "total_cost_estimate": 0.001,
+                "unique_users": 3,
+            }
+        ]
 
-        with patch('llmprogram.web.get_analytics_engine') as mock_get_engine:
+        with patch("llmprogram.web.get_analytics_engine") as mock_get_engine:
             mock_engine = AsyncMock()
             mock_engine.get_token_usage_stats.return_value = mock_stats
             mock_get_engine.return_value = mock_engine
@@ -309,7 +297,7 @@ class TestAnalyticsEndpoints:
 
     def test_analytics_endpoint_error(self, client_with_analytics):
         """Test analytics endpoint error handling."""
-        with patch('llmprogram.web.get_analytics_engine') as mock_get_engine:
+        with patch("llmprogram.web.get_analytics_engine") as mock_get_engine:
             mock_get_engine.side_effect = Exception("Analytics error")
 
             response = client_with_analytics.get("/analytics/llm-calls")
@@ -327,11 +315,11 @@ class TestAppLifecycle:
         mock_program.__aexit__ = AsyncMock()
         mock_programs = {"test": mock_program}
 
-        with patch('llmprogram.web.load_programs_from_directory', return_value=mock_programs):
+        with patch("llmprogram.web.load_programs_from_directory", return_value=mock_programs):
             app = create_app(str(temp_dir))
 
         # Simulate app shutdown
-        with TestClient(app) as client:
+        with TestClient(app):
             pass  # Client context manager will trigger shutdown
 
         # Verify cleanup was called
@@ -353,14 +341,16 @@ class TestPydanticModelGeneration:
                 "age": {"type": "integer"},
                 "email": {"type": "string"},
                 "active": {"type": "boolean"},
-                "score": {"type": "number"}
-            }
+                "score": {"type": "number"},
+            },
         }
 
         model_class = create_pydantic_model_from_schema(schema, "TestModel")
 
         # Create instance to test the model
-        instance = model_class(name="John", age=30, email="john@example.com", active=True, score=95.5)
+        instance = model_class(
+            name="John", age=30, email="john@example.com", active=True, score=95.5
+        )
 
         assert instance.name == "John"
         assert instance.age == 30
@@ -375,10 +365,7 @@ class TestPydanticModelGeneration:
         schema = {
             "type": "object",
             "required": ["name"],
-            "properties": {
-                "name": {"type": "string"},
-                "description": {"type": "string"}
-            }
+            "properties": {"name": {"type": "string"}, "description": {"type": "string"}},
         }
 
         model_class = create_pydantic_model_from_schema(schema, "TestModel")
@@ -386,7 +373,7 @@ class TestPydanticModelGeneration:
         # Should work with only required field
         instance = model_class(name="Test")
         assert instance.name == "Test"
-        assert hasattr(instance, 'description')
+        assert hasattr(instance, "description")
 
     def test_create_pydantic_model_complex_types(self):
         """Test creating Pydantic model with complex types."""
@@ -398,8 +385,8 @@ class TestPydanticModelGeneration:
             "properties": {
                 "data": {"type": "object"},
                 "items": {"type": "array"},
-                "unknown": {"type": "unknown"}
-            }
+                "unknown": {"type": "unknown"},
+            },
         }
 
         model_class = create_pydantic_model_from_schema(schema, "TestModel")

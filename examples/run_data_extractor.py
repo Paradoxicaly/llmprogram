@@ -2,7 +2,6 @@
 """Example script demonstrating the data extractor program."""
 
 import asyncio
-import json
 from pathlib import Path
 
 from llmprogram import LLMProgram
@@ -45,68 +44,83 @@ async def main():
             # Run the extractor
             result = await program(
                 text=sample_text.strip(),
-                extraction_types=["people", "organizations", "locations", "dates", "money", "contacts"]
+                extraction_types=[
+                    "people",
+                    "organizations",
+                    "locations",
+                    "dates",
+                    "money",
+                    "contacts",
+                ],
             )
 
-            print("\n" + "="*60)
+            print("\n" + "=" * 60)
             print("📊 DATA EXTRACTION RESULTS")
-            print("="*60)
+            print("=" * 60)
 
-            extracted = result['extracted_data']
+            extracted = result["extracted_data"]
 
             # Display people
-            if extracted.get('people'):
+            if extracted.get("people"):
                 print(f"\n👥 People ({len(extracted['people'])}):")
-                for person in extracted['people']:
-                    conf = f"({person['confidence']:.1%})" if 'confidence' in person else ""
-                    title = f", {person.get('title', '')}" if person.get('title') else ""
-                    org = f" at {person.get('organization', '')}" if person.get('organization') else ""
+                for person in extracted["people"]:
+                    conf = f"({person['confidence']:.1%})" if "confidence" in person else ""
+                    title = f", {person.get('title', '')}" if person.get("title") else ""
+                    org = (
+                        f" at {person.get('organization', '')}"
+                        if person.get("organization")
+                        else ""
+                    )
                     print(f"   • {person['name']}{title}{org} {conf}")
 
             # Display organizations
-            if extracted.get('organizations'):
+            if extracted.get("organizations"):
                 print(f"\n🏢 Organizations ({len(extracted['organizations'])}):")
-                for org in extracted['organizations']:
-                    conf = f"({org['confidence']:.1%})" if 'confidence' in org else ""
-                    location = f" - {org.get('location', '')}" if org.get('location') else ""
-                    org_type = f" [{org.get('type', '')}]" if org.get('type') else ""
+                for org in extracted["organizations"]:
+                    conf = f"({org['confidence']:.1%})" if "confidence" in org else ""
+                    location = f" - {org.get('location', '')}" if org.get("location") else ""
+                    org_type = f" [{org.get('type', '')}]" if org.get("type") else ""
                     print(f"   • {org['name']}{org_type}{location} {conf}")
 
             # Display locations
-            if extracted.get('locations'):
+            if extracted.get("locations"):
                 print(f"\n📍 Locations ({len(extracted['locations'])}):")
-                for location in extracted['locations']:
-                    conf = f"({location['confidence']:.1%})" if 'confidence' in location else ""
-                    loc_type = f" [{location.get('type', '')}]" if location.get('type') else ""
+                for location in extracted["locations"]:
+                    conf = f"({location['confidence']:.1%})" if "confidence" in location else ""
+                    loc_type = f" [{location.get('type', '')}]" if location.get("type") else ""
                     print(f"   • {location['name']}{loc_type} {conf}")
 
             # Display dates
-            if extracted.get('dates'):
+            if extracted.get("dates"):
                 print(f"\n📅 Dates ({len(extracted['dates'])}):")
-                for date_item in extracted['dates']:
-                    conf = f"({date_item['confidence']:.1%})" if 'confidence' in date_item else ""
-                    context = f" - {date_item.get('context', '')}" if date_item.get('context') else ""
+                for date_item in extracted["dates"]:
+                    conf = f"({date_item['confidence']:.1%})" if "confidence" in date_item else ""
+                    context = (
+                        f" - {date_item.get('context', '')}" if date_item.get("context") else ""
+                    )
                     print(f"   • {date_item['date']}{context} {conf}")
 
             # Display money
-            if extracted.get('money'):
+            if extracted.get("money"):
                 print(f"\n💰 Money ({len(extracted['money'])}):")
-                for money_item in extracted['money']:
-                    conf = f"({money_item['confidence']:.1%})" if 'confidence' in money_item else ""
-                    currency = money_item.get('currency', '')
-                    context = f" - {money_item.get('context', '')}" if money_item.get('context') else ""
+                for money_item in extracted["money"]:
+                    conf = f"({money_item['confidence']:.1%})" if "confidence" in money_item else ""
+                    currency = money_item.get("currency", "")
+                    context = (
+                        f" - {money_item.get('context', '')}" if money_item.get("context") else ""
+                    )
                     print(f"   • {money_item['amount']} {currency}{context} {conf}")
 
             # Display contacts
-            if extracted.get('contacts'):
+            if extracted.get("contacts"):
                 print(f"\n📞 Contacts ({len(extracted['contacts'])}):")
-                for contact in extracted['contacts']:
-                    conf = f"({contact['confidence']:.1%})" if 'confidence' in contact else ""
+                for contact in extracted["contacts"]:
+                    conf = f"({contact['confidence']:.1%})" if "confidence" in contact else ""
                     print(f"   • {contact['type']}: {contact['value']} {conf}")
 
             # Display summary
-            summary = result['summary']
-            print(f"\n📈 Summary:")
+            summary = result["summary"]
+            print("\n📈 Summary:")
             print(f"   Total entities extracted: {summary['total_entities']}")
             print(f"   Processing notes: {summary['processing_notes']}")
 

@@ -11,15 +11,15 @@ import os
 from pathlib import Path
 
 from llmprogram.finetuning import (
+    DatasetConfig,
     FineTuningManager,
+    FineTuningMethod,
+    FineTuningProvider,
+    ModelConfig,
     OpenAIFineTuningProvider,
     TogetherAIFineTuningProvider,
-    FineTuningProvider,
-    FineTuningMethod,
-    ModelConfig,
-    DatasetConfig,
     create_openai_fine_tuning_job,
-    create_together_fine_tuning_job
+    create_together_fine_tuning_job,
 )
 
 
@@ -30,7 +30,7 @@ async def openai_fine_tuning_example():
     print("=" * 50)
 
     # Ensure API key is available
-    api_key = os.getenv('OPENAI_API_KEY')
+    api_key = os.getenv("OPENAI_API_KEY")
     if not api_key:
         print("❌ Please set OPENAI_API_KEY environment variable")
         return
@@ -47,7 +47,7 @@ async def openai_fine_tuning_example():
             dataset_path=dataset_path,
             learning_rate=0.0001,
             epochs=3,
-            method=FineTuningMethod.SFT
+            method=FineTuningMethod.SFT,
         )
 
         print(f"✅ Created fine-tuning job: {job.job_id}")
@@ -72,16 +72,10 @@ async def openai_fine_tuning_example():
             learning_rate=0.0001,
             epochs=3,
             batch_size=16,
-            provider_config={
-                "suffix": "sentiment-dpo-v1"
-            }
+            provider_config={"suffix": "sentiment-dpo-v1"},
         )
 
-        dataset_config = DatasetConfig(
-            file_path=dataset_path,
-            format="jsonl",
-            validation_split=0.1
-        )
+        dataset_config = DatasetConfig(file_path=dataset_path, format="jsonl", validation_split=0.1)
 
         job = await manager.create_fine_tuning_job(model_config, dataset_config)
 
@@ -106,7 +100,7 @@ async def together_ai_fine_tuning_example():
     print("=" * 50)
 
     # Ensure API key is available
-    api_key = os.getenv('TOGETHER_API_KEY')
+    api_key = os.getenv("TOGETHER_API_KEY")
     if not api_key:
         print("❌ Please set TOGETHER_API_KEY environment variable")
         return
@@ -123,7 +117,7 @@ async def together_ai_fine_tuning_example():
             learning_rate=0.0001,
             epochs=3,
             method=FineTuningMethod.LORA,
-            lora_rank=16  # Higher rank for better quality
+            lora_rank=16,  # Higher rank for better quality
         )
 
         print(f"✅ Created LoRA fine-tuning job: {job.job_id}")
@@ -151,17 +145,15 @@ async def together_ai_fine_tuning_example():
             batch_size=4,  # Smaller batch for 70B model
             provider_config={
                 "max_sequence_length": 32768,  # Long context
-                "gradient_accumulation_steps": 4
-            }
+                "gradient_accumulation_steps": 4,
+            },
         )
 
         dataset_config = DatasetConfig(
             file_path=dataset_path,
             format="jsonl",
             max_examples=1000,  # Limit for demo
-            together_config={
-                "conversation_format": True
-            }
+            together_config={"conversation_format": True},
         )
 
         job = await manager.create_fine_tuning_job(model_config, dataset_config)
@@ -184,7 +176,7 @@ async def multi_provider_comparison():
         FineTuningProvider.TOGETHER,
         FineTuningProvider.COHERE,
         FineTuningProvider.HUGGINGFACE,
-        FineTuningProvider.REPLICATE
+        FineTuningProvider.REPLICATE,
     ]
 
     for provider in providers:
@@ -193,7 +185,10 @@ async def multi_provider_comparison():
 
         if capabilities:
             if "supported_methods" in capabilities:
-                methods = [m.value if hasattr(m, 'value') else str(m) for m in capabilities["supported_methods"]]
+                methods = [
+                    m.value if hasattr(m, "value") else str(m)
+                    for m in capabilities["supported_methods"]
+                ]
                 print(f"   Methods: {', '.join(methods)}")
 
             if "supported_models" in capabilities:
@@ -234,10 +229,10 @@ async def dataset_preparation_example():
             output_path=output_path,
             system_prompt="You are a helpful assistant specialized in sentiment analysis.",
             max_examples=500,
-            validation_split=0.2
+            validation_split=0.2,
         )
 
-        print(f"✅ Dataset prepared:")
+        print("✅ Dataset prepared:")
         print(f"   Total examples: {dataset_info['total_examples']}")
         print(f"   Training examples: {dataset_info['training_examples']}")
         print(f"   Validation examples: {dataset_info['validation_examples']}")
@@ -258,7 +253,7 @@ async def job_monitoring_example():
     # This would use actual job IDs from previous runs
     example_jobs = [
         {"job_id": "ftjob-abc123", "provider": FineTuningProvider.OPENAI},
-        {"job_id": "ft-def456", "provider": FineTuningProvider.TOGETHER}
+        {"job_id": "ft-def456", "provider": FineTuningProvider.TOGETHER},
     ]
 
     for job_info in example_jobs:
@@ -268,13 +263,13 @@ async def job_monitoring_example():
             manager = FineTuningManager()
 
             # Setup appropriate provider (would need actual API keys)
-            if job_info['provider'] == FineTuningProvider.OPENAI:
-                api_key = os.getenv('OPENAI_API_KEY')
+            if job_info["provider"] == FineTuningProvider.OPENAI:
+                api_key = os.getenv("OPENAI_API_KEY")
                 if api_key:
                     provider = OpenAIFineTuningProvider(api_key)
                     manager.register_provider(FineTuningProvider.OPENAI, provider)
 
-                    job = await manager.get_job_status(job_info['job_id'], job_info['provider'])
+                    job = await manager.get_job_status(job_info["job_id"], job_info["provider"])
                     print(f"   Status: {job.status.value}")
                     print(f"   Model: {job.model_config.base_model}")
                     if job.model_id:
@@ -294,35 +289,48 @@ def create_sample_datasets():
 
     # Sample sentiment analysis dataset
     sentiment_data = [
-        {"messages": [
-            {"role": "system", "content": "You are a sentiment analysis assistant."},
-            {"role": "user", "content": "I love this product! It's amazing."},
-            {"role": "assistant", "content": "positive"}
-        ]},
-        {"messages": [
-            {"role": "system", "content": "You are a sentiment analysis assistant."},
-            {"role": "user", "content": "This is terrible. I hate it."},
-            {"role": "assistant", "content": "negative"}
-        ]},
-        {"messages": [
-            {"role": "system", "content": "You are a sentiment analysis assistant."},
-            {"role": "user", "content": "It's okay, nothing special."},
-            {"role": "assistant", "content": "neutral"}
-        ]}
+        {
+            "messages": [
+                {"role": "system", "content": "You are a sentiment analysis assistant."},
+                {"role": "user", "content": "I love this product! It's amazing."},
+                {"role": "assistant", "content": "positive"},
+            ]
+        },
+        {
+            "messages": [
+                {"role": "system", "content": "You are a sentiment analysis assistant."},
+                {"role": "user", "content": "This is terrible. I hate it."},
+                {"role": "assistant", "content": "negative"},
+            ]
+        },
+        {
+            "messages": [
+                {"role": "system", "content": "You are a sentiment analysis assistant."},
+                {"role": "user", "content": "It's okay, nothing special."},
+                {"role": "assistant", "content": "neutral"},
+            ]
+        },
     ]
 
     # Sample conversation dataset
     conversation_data = [
-        {"messages": [
-            {"role": "system", "content": "You are a helpful assistant."},
-            {"role": "user", "content": "Explain quantum computing in simple terms."},
-            {"role": "assistant", "content": "Quantum computing uses quantum mechanical phenomena like superposition and entanglement to process information in ways that classical computers cannot. Think of it as using the strange properties of atoms to solve certain problems much faster."}
-        ]},
-        {"messages": [
-            {"role": "system", "content": "You are a helpful assistant."},
-            {"role": "user", "content": "What's the capital of France?"},
-            {"role": "assistant", "content": "The capital of France is Paris."}
-        ]}
+        {
+            "messages": [
+                {"role": "system", "content": "You are a helpful assistant."},
+                {"role": "user", "content": "Explain quantum computing in simple terms."},
+                {
+                    "role": "assistant",
+                    "content": "Quantum computing uses quantum mechanical phenomena like superposition and entanglement to process information in ways that classical computers cannot. Think of it as using the strange properties of atoms to solve certain problems much faster.",
+                },
+            ]
+        },
+        {
+            "messages": [
+                {"role": "system", "content": "You are a helpful assistant."},
+                {"role": "user", "content": "What's the capital of France?"},
+                {"role": "assistant", "content": "The capital of France is Paris."},
+            ]
+        },
     ]
 
     # Write sample datasets

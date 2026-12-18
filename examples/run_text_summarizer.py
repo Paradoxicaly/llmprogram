@@ -2,7 +2,6 @@
 """Example script demonstrating the text summarizer program."""
 
 import asyncio
-import json
 from pathlib import Path
 
 from llmprogram import LLMProgram
@@ -40,30 +39,29 @@ async def main():
             print("📝 Summarizing text...")
 
             # Run the summarizer with custom max length
-            result = await program(
-                text=sample_text.strip(),
-                max_length=150
-            )
+            result = await program(text=sample_text.strip(), max_length=150)
 
-            print("\n" + "="*60)
+            print("\n" + "=" * 60)
             print("📊 SUMMARY RESULTS")
-            print("="*60)
+            print("=" * 60)
 
             print(f"\n📄 Summary ({result['word_count']} words):")
             print(f"   {result['summary']}")
 
-            print(f"\n🎯 Key Points:")
-            for i, point in enumerate(result['key_points'], 1):
+            print("\n🎯 Key Points:")
+            for i, point in enumerate(result["key_points"], 1):
                 print(f"   {i}. {point}")
 
-            print(f"\n📈 Statistics:")
+            print("\n📈 Statistics:")
             print(f"   Original length: ~{result['original_length']} words")
             print(f"   Summary length: {result['word_count']} words")
-            print(f"   Compression ratio: {result['word_count']/result['original_length']*100:.1f}%")
+            print(
+                f"   Compression ratio: {result['word_count']/result['original_length']*100:.1f}%"
+            )
 
             # Get program metrics
             metrics = program.get_metrics()
-            print(f"\n⚡ Performance:")
+            print("\n⚡ Performance:")
             print(f"   Total calls: {metrics['total_calls']}")
             print(f"   Cache hits: {metrics['cache_hits']}")
             print(f"   Avg response time: {metrics['avg_response_time']:.2f}s")
