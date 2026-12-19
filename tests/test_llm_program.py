@@ -104,6 +104,30 @@ class TestValidation:
 class TestCaching:
     """Test caching functionality."""
 
+    def test_cache_key_changes_with_system_prompt(
+        self, temp_dir, sample_program_config, sample_inputs
+    ):
+        """Programs differing only in system_prompt must not share a cache key."""
+        import copy
+
+        import yaml
+
+        keys = []
+        for index, system_prompt in enumerate(
+            ["Answer briefly.", "Answer in detail, with examples."]
+        ):
+            config = copy.deepcopy(sample_program_config)
+            config["system_prompt"] = system_prompt
+            yaml_path = temp_dir / f"program_{index}.yaml"
+            with open(yaml_path, "w") as f:
+                yaml.dump(config, f)
+            program = LLMProgram(str(yaml_path), enable_cache=True)
+            keys.append(program._generate_cache_key("Process this text: Hi", **sample_inputs))
+            # An identical program still produces the identical key.
+            assert program._generate_cache_key("Process this text: Hi", **sample_inputs) == keys[-1]
+
+        assert keys[0] != keys[1]
+
     async def test_local_cache_hit(self, llm_program_with_mocks, sample_inputs):
         """Test local cache hit functionality."""
         program = llm_program_with_mocks

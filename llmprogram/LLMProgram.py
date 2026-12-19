@@ -199,10 +199,17 @@ class RedisCacheManager:
                 self._redis = None
                 self._initialized = False
 
-    def _generate_cache_key(self, prompt: str, model_config: dict[str, Any], **kwargs: Any) -> str:
+    def _generate_cache_key(
+        self,
+        prompt: str,
+        model_config: dict[str, Any],
+        program_identity: dict[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> str:
         """Generate a unique cache key based on the prompt, model config, and parameters."""
         cache_data = {
             "prompt": prompt,
+            "program": program_identity or {},
             "model": {
                 "name": model_config.get("name"),
                 "temperature": model_config.get("temperature"),
@@ -376,7 +383,18 @@ class LLMProgram:
         """Generate cache key if caching is enabled."""
         if not self.cache_manager:
             return None
-        return self.cache_manager._generate_cache_key(user_prompt, self.config["model"], **kwargs)
+        # Everything else that shapes the model's answer must be in the key,
+        # or editing the program would keep serving the old cached response.
+        program_identity = {
+            "name": self.config.get("name"),
+            "version": self.version,
+            "system_prompt": self.config.get("system_prompt"),
+            "output_schema": self.config.get("output_schema"),
+            "tools": self._tool_params(),
+        }
+        return self.cache_manager._generate_cache_key(
+            user_prompt, self.config["model"], program_identity, **kwargs
+        )
 
     async def _clean_local_cache(self) -> None:
         """Clean expired entries from local cache."""

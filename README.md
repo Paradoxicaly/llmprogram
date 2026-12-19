@@ -160,6 +160,8 @@ program = LLMProgram(
 )
 ```
 
+The cache key covers the rendered prompt, the input values, the model settings, and the program itself — its name and version, system prompt, output schema and tool definitions — so editing a program's YAML does not keep serving answers cached under the old configuration.
+
 ## Logging and Dataset Generation
 
 `llmprogram` automatically logs every execution of a program to a SQLite database. The database file is created in the same directory as the program YAML file, with a `.db` extension.
