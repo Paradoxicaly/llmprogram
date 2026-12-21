@@ -2,9 +2,11 @@
 
 import json
 import sqlite3
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import httpx
 import pytest
 
 from llmprogram import finetuning
@@ -255,6 +257,44 @@ class TestValidateJsonlFormat:
 
 
 class TestOpenAIProvider:
+    async def test_job_lifecycle_over_mock_http(self, tmp_path: Path) -> None:
+        path = write_jsonl(tmp_path / "training.jsonl", [chat_example()] * 10)
+        jobs = "/v1/fine_tuning/jobs"
+        job = vars(openai_job())
+        responses = {
+            ("POST", "/v1/files"): {"id": "file-1"},
+            ("POST", jobs): {**job, "status": "validating_files"},
+            ("GET", f"{jobs}/ftjob-1"): {**job, "status": "queued"},
+            ("GET", jobs): {"object": "list", "data": [job], "has_more": False},
+            ("POST", f"{jobs}/ftjob-1/cancel"): {**job, "status": "cancelled"},
+        }
+
+        def respond(request: httpx.Request) -> httpx.Response:
+            if request.method == "POST" and request.url.path == jobs:
+                assert json.loads(request.content)["training_file"] == "file-1"
+            return httpx.Response(200, json=responses.pop((request.method, request.url.path)))
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
+            client = finetuning.AsyncOpenAI(
+                api_key="sk-test", base_url="https://example.test/v1", http_client=http
+            )
+            with patch.object(finetuning, "AsyncOpenAI", return_value=client):
+                provider = OpenAIFineTuningProvider("sk-test")
+
+            manager = FineTuningManager()
+            manager.register_provider(FineTuningProvider.OPENAI, provider)
+            model = ModelConfig(base_model=job["model"], provider=FineTuningProvider.OPENAI)
+            created = await manager.create_fine_tuning_job(model, DatasetConfig(file_path=path))
+            assert created.status.value == "validating_files"
+            current = await manager.get_job_status(created.job_id, model.provider)
+            assert current.status.value == "queued"
+            listed = await manager.list_jobs(model.provider)
+            assert [(item.job_id, item.status) for item in listed] == [
+                (created.job_id, JobStatus.RUNNING)
+            ]
+            assert await manager.cancel_job(created.job_id, model.provider)
+            assert not responses
+
     @pytest.fixture
     def provider(self):
         provider = OpenAIFineTuningProvider("sk-test")

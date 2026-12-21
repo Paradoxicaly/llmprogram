@@ -611,22 +611,6 @@ def main() -> None:
         "--model", default="gpt-3.5-turbo", help="Base model to fine-tune (default: gpt-3.5-turbo)."
     )
     parser_ft_start.add_argument(
-        "--provider",
-        default="openai",
-        choices=[
-            "openai",
-            "together",
-            "cohere",
-            "huggingface",
-            "anthropic_bedrock",
-            "azure_openai",
-            "google_vertex",
-            "aws_bedrock",
-            "replicate",
-        ],
-        help="Fine-tuning provider (default: openai).",
-    )
-    parser_ft_start.add_argument(
         "--method",
         default="supervised_fine_tuning",
         choices=[
@@ -639,9 +623,6 @@ def main() -> None:
             "distillation",
         ],
         help="Fine-tuning method (default: supervised_fine_tuning).",
-    )
-    parser_ft_start.add_argument(
-        "--api-key", help="API key for the provider (defaults to appropriate env var)."
     )
     parser_ft_start.add_argument(
         "--output-dir", default="./finetuning", help="Output directory for dataset files."
@@ -665,70 +646,24 @@ def main() -> None:
         "status", help="Check fine-tuning job status."
     )
     parser_ft_status.add_argument("job_id", help="Fine-tuning job ID.")
-    parser_ft_status.add_argument(
-        "--provider",
-        default="openai",
-        choices=[
-            "openai",
-            "together",
-            "cohere",
-            "huggingface",
-            "anthropic_bedrock",
-            "azure_openai",
-            "google_vertex",
-            "aws_bedrock",
-            "replicate",
-        ],
-        help="Fine-tuning provider (default: openai).",
-    )
-    parser_ft_status.add_argument(
-        "--api-key", help="API key for the provider (defaults to appropriate env var)."
-    )
 
     # finetune list
     parser_ft_list = finetune_subparsers.add_parser("list", help="List recent fine-tuning jobs.")
-    parser_ft_list.add_argument(
-        "--provider",
-        default="openai",
-        choices=[
-            "openai",
-            "together",
-            "cohere",
-            "huggingface",
-            "anthropic_bedrock",
-            "azure_openai",
-            "google_vertex",
-            "aws_bedrock",
-            "replicate",
-        ],
-        help="Fine-tuning provider (default: openai).",
-    )
-    parser_ft_list.add_argument(
-        "--api-key", help="API key for the provider (defaults to appropriate env var)."
-    )
 
     # finetune cancel
     parser_ft_cancel = finetune_subparsers.add_parser("cancel", help="Cancel a fine-tuning job.")
     parser_ft_cancel.add_argument("job_id", help="Fine-tuning job ID to cancel.")
-    parser_ft_cancel.add_argument(
-        "--provider",
-        default="openai",
-        choices=[
-            "openai",
-            "together",
-            "cohere",
-            "huggingface",
-            "anthropic_bedrock",
-            "azure_openai",
-            "google_vertex",
-            "aws_bedrock",
-            "replicate",
-        ],
-        help="Fine-tuning provider (default: openai).",
-    )
-    parser_ft_cancel.add_argument(
-        "--api-key", help="API key for the provider (defaults to appropriate env var)."
-    )
+
+    for command_parser in (parser_ft_start, parser_ft_status, parser_ft_list, parser_ft_cancel):
+        command_parser.add_argument(
+            "--provider",
+            default=FineTuningProvider.OPENAI.value,
+            choices=(FineTuningProvider.OPENAI.value, FineTuningProvider.TOGETHER.value),
+            help="Fine-tuning provider (default: openai).",
+        )
+        command_parser.add_argument(
+            "--api-key", help="API key for the provider (defaults to appropriate env var)."
+        )
 
     # validate-dataset command
     parser_validate = subparsers.add_parser(
