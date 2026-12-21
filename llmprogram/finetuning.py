@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 
 
 class FineTuningProvider(Enum):
-    """Supported fine-tuning providers."""
+    """Provider identifiers for dataset validation and fine-tuning jobs."""
 
     OPENAI = "openai"
     TOGETHER = "together"
@@ -61,6 +61,8 @@ class JobStatus(Enum):
     """Fine-tuning job status."""
 
     PENDING = "pending"
+    VALIDATING_FILES = "validating_files"
+    QUEUED = "queued"
     RUNNING = "running"
     SUCCEEDED = "succeeded"
     FAILED = "failed"

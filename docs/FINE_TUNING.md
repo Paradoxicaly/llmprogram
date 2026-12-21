@@ -6,17 +6,19 @@ The `llmprogram` package provides a unified interface for fine-tuning models acr
 
 ### Supported Providers
 
-| Provider | Methods | Models | Features |
-|----------|---------|---------|----------|
-| **OpenAI** | SFT, DPO, RFT | GPT-4o mini, GPT-3.5-turbo | Epoch checkpoints, Vision fine-tuning |
-| **Together.ai** | SFT, LoRA, DPO | Llama 3.1 (8B, 70B) | Long context (32K), LoRA training |
-| **Cohere** | SFT, LoRA, QLoRA | Command models | Multi-label classification |
-| **Hugging Face** | SFT, LoRA | AutoTrain models | Zero-code platform |
-| **Anthropic** | SFT | Claude 3 Haiku (via Bedrock) | AWS integration |
-| **Azure OpenAI** | SFT, DPO, RFT | OpenAI models | Enterprise features |
-| **Google Vertex** | SFT, Parameter-efficient | Gemini 2.x models | Google Cloud integration |
-| **AWS Bedrock** | SFT, Continued pretraining | Multiple foundation models | AWS native |
-| **Replicate** | LoRA | FLUX.1, Stable Diffusion | Fast image model training |
+The `finetune start`, `status`, `list`, and `cancel` commands use the following
+providers. Use the same `--provider` for a job throughout its lifecycle. If you
+omit `--api-key`, the CLI reads the corresponding environment variable.
+
+| Provider | `--provider` | Environment variable | Python implementation |
+|----------|--------------|----------------------|-----------------------|
+| OpenAI | `openai` (default) | `OPENAI_API_KEY` | `OpenAIFineTuningProvider` |
+| Together.ai | `together` | `TOGETHER_API_KEY` | `TogetherAIFineTuningProvider` |
+
+**Planned providers:** Cohere, Hugging Face, Anthropic via Bedrock, Azure OpenAI,
+Google Vertex, AWS Bedrock and Replicate. These have identifiers in
+`FineTuningProvider` but no built-in job implementations. For example, the
+Python dataset validator can check Cohere data before job support is available.
 
 ### Fine-tuning Methods
 
@@ -180,7 +182,7 @@ async def prepare_dataset():
 {"messages": [{"role": "user", "content": "Explain neural networks."}, {"role": "assistant", "content": "Neural networks are..."}]}
 ```
 
-#### Cohere Classification Format
+#### Cohere Classification Format (Python validation only)
 
 ```jsonl
 {"text": "This product is amazing!", "label": "positive"}
@@ -308,41 +310,6 @@ model_config = ModelConfig(
 - Support for conversation datasets
 - Multiple Llama model variants
 
-### Replicate LoRA Training
-
-Fast and cost-effective LoRA training for image models:
-
-```python
-from llmprogram.finetuning import ReplicateFineTuningProvider
-
-# Image model LoRA training
-replicate_provider = ReplicateFineTuningProvider("your-replicate-key")
-manager.register_provider(FineTuningProvider.REPLICATE, replicate_provider)
-
-model_config = ModelConfig(
-    base_model="flux-dev",
-    provider=FineTuningProvider.REPLICATE,
-    method=FineTuningMethod.LORA,
-    provider_config={
-        "trigger_word": "MYSTYLE",
-        "steps": 1000,
-        "learning_rate": 0.0001
-    }
-)
-
-# Training images should be in a directory or zip file
-dataset_config = DatasetConfig(
-    file_path="training_images/",  # Directory with images
-    format="images"
-)
-```
-
-**Features:**
-- Fast training (under 2 minutes)
-- Low cost (under $2)
-- Small output files (5MB LoRA weights)
-- Support for FLUX.1 and Stable Diffusion
-
 ## Best Practices
 
 ### Dataset Quality
@@ -350,7 +317,6 @@ dataset_config = DatasetConfig(
 1. **Size Requirements:**
    - OpenAI: 10+ examples (50-100 recommended)
    - Together.ai: 5+ examples
-   - Cohere: 2+ examples minimum
    - Quality over quantity: Better to have 100 high-quality examples than 1000 poor ones
 
 2. **Data Format:**
@@ -387,7 +353,6 @@ dataset_config = DatasetConfig(
 1. **Provider Selection:**
    - OpenAI: Higher quality, higher cost
    - Together.ai: Good balance of quality and cost
-   - Replicate: Very fast and cheap for image models
 
 2. **Model Size:**
    - Start with smaller models (8B vs 70B)
@@ -471,7 +436,6 @@ dataset_config = DatasetConfig(
 2. **Provider Documentation:**
    - [OpenAI Fine-tuning](https://platform.openai.com/docs/guides/fine-tuning)
    - [Together.ai Fine-tuning](https://docs.together.ai/docs/fine-tuning-quickstart)
-   - [Cohere Fine-tuning](https://docs.cohere.com/v2/docs/fine-tuning)
 
 3. **Community Support:**
    - GitHub Issues: Report bugs and feature requests
@@ -481,23 +445,11 @@ dataset_config = DatasetConfig(
 
 ### Custom Providers
 
-Implement your own provider by extending `BaseFineTuningProvider`:
-
-```python
-class CustomFineTuningProvider(BaseFineTuningProvider):
-    async def create_job(self, model_config, dataset_config):
-        # Implement provider-specific job creation
-        pass
-
-    async def get_job_status(self, job_id):
-        # Implement status checking
-        pass
-
-    # ... implement other required methods
-
-# Register with manager
-manager.register_provider(FineTuningProvider.CUSTOM, CustomFineTuningProvider())
-```
+To add a provider in Python, implement `create_job`, `get_job_status`,
+`cancel_job` and `list_jobs` on a subclass of `BaseFineTuningProvider`.
+Register the instance with `FineTuningManager.register_provider` using its
+`FineTuningProvider` identifier. Registration applies only to that manager.
+It does not add a new `--provider` choice to the CLI.
 
 ### Batch Processing
 
@@ -578,4 +530,4 @@ The multi-provider fine-tuning system in `llmprogram` makes it easy to:
 
 Start with the CLI for quick experiments, then use the Python API for production workflows. The unified interface means you can easily switch providers or compare results without changing your code structure.
 
-For the latest updates and additional providers, check the [project repository](https://github.com/your-org/llmprogram) and [documentation](https://docs.llmprogram.com).
+For the latest supported providers, run `llmprogram finetune start --help`.

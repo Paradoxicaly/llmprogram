@@ -227,6 +227,26 @@ class TestValidateDatasetCommand:
 
 
 class TestFinetuneMain:
+    @pytest.mark.parametrize(
+        "argv",
+        [
+            ["start", "prog.db"],
+            ["status", "job-1"],
+            ["list"],
+            ["cancel", "job-1"],
+        ],
+    )
+    def test_rejects_unimplemented_provider_before_api_key_lookup(
+        self, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], argv: list[str]
+    ) -> None:
+        monkeypatch.setattr(sys, "argv", ["llmprogram", "finetune", *argv, "--provider", "cohere"])
+        with pytest.raises(SystemExit) as exc:
+            cli.main()
+        assert exc.value.code == 2
+        err = capsys.readouterr().err
+        assert "invalid choice" in err
+        assert "--provider {openai,together}" in err
+
     @pytest.mark.parametrize("command", ["start", "status", "list", "cancel"])
     def test_requires_api_key(self, monkeypatch, capsys, command):
         monkeypatch.delenv("OPENAI_API_KEY", raising=False)
