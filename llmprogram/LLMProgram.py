@@ -547,7 +547,10 @@ class LLMProgram:
             self._local_cache_timestamps[cache_key] = time.time()
 
     async def batch_process(self, inputs: list[dict[str, Any]]) -> list[dict[str, Any]]:
-        """Process multiple inputs in parallel."""
+        """Process multiple inputs in parallel.
+
+        If one input fails, its error is raised after the other calls have finished.
+        """
 
         async def process_single(input_data: dict[str, Any]) -> dict[str, Any]:
             return await self.__call__(**input_data)
@@ -557,8 +560,13 @@ class LLMProgram:
 
         # Process inputs in parallel
         tasks = [process_single(input_data) for input_data in inputs]
-        results = await asyncio.gather(*tasks)
-        return results
+        # By default, gather raises at once and leaves the other calls running,
+        # even after the program is closed.
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+        for result in results:
+            if isinstance(result, BaseException):
+                raise result
+        return cast(list[dict[str, Any]], results)
 
     def _tool_params(self) -> list[ChatCompletionToolParam]:
         """Function schemas for the API; the local callback is not sent."""
