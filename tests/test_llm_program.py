@@ -456,3 +456,26 @@ class TestToolCalls:
                 "content": json.dumps({"error": "Tool unknown not found"}),
             },
         ]
+
+
+class TestMissingUsage:
+    """Some OpenAI-compatible servers return ``usage: null``."""
+
+    async def test_call_without_usage_returns_the_result(
+        self, llm_program_with_mocks, mock_openai_response, mock_analytics_engine, sample_inputs
+    ):
+        program = llm_program_with_mocks
+        mock_openai_response.usage = None
+
+        with patch.object(
+            llmprogram_module, "get_analytics_engine", AsyncMock(return_value=mock_analytics_engine)
+        ):
+            result = await program(**sample_inputs)
+
+        assert result["result"] == "processed text"
+        assert program.get_metrics()["total_calls"] == 1
+        assert program.get_metrics()["total_tokens"] == 0
+        mock_analytics_engine.track_program_usage.assert_awaited_once()
+        assert mock_analytics_engine.track_program_usage.await_args.kwargs["success"] is True
+        mock_analytics_engine.track_llm_call.assert_not_awaited()
+        mock_analytics_engine.track_token_usage.assert_not_awaited()

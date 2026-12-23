@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Streamed tool calls are buffered, and the answer is streamed after the tool results (#9).
 - Cache hits return a fresh `log_id` and a copy of the cached result (#15).
 - The cache key includes the program, so an edited YAML file no longer serves stale answers (#21).
+- Calls no longer fail when the provider returns no token usage (#35).
 
 ## [0.1.2] - 2025-08-12
 

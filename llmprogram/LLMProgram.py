@@ -373,7 +373,7 @@ class LLMProgram:
         ) / self.metrics["total_calls"]
 
         # Update token usage and cost if available
-        if hasattr(response, "usage"):
+        if response.usage is not None:
             self.metrics["total_tokens"] += response.usage.total_tokens
             # Approximate cost calculation (adjust rates as needed)
             cost_per_1k_tokens = 0.002  # Example rate
@@ -678,7 +678,7 @@ class LLMProgram:
 
             # Add usage information to the result
             response_metadata = {}
-            if hasattr(response, "usage"):
+            if response.usage is not None:
                 response_metadata["usage"] = {
                     "completion_tokens": response.usage.completion_tokens,
                     "prompt_tokens": response.usage.prompt_tokens,
@@ -703,7 +703,7 @@ class LLMProgram:
             )
 
             # Track LLM call and token usage if available
-            if hasattr(response, "usage"):
+            if response.usage is not None:
                 await analytics_engine.track_llm_call(
                     program_name=program_name,
                     model_name=self.config["model"]["name"],
