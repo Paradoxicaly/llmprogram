@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Fine-tuning dataset export and fine-tuning commands in the CLI (see `docs/FINE_TUNING.md`).
 - MCP server that exposes validated YAML programs as MCP tools (#16).
+- `llmprogram run` accepts `--base-url`, `--api-key`, `--no-cache` and `--redis-url` (#40).
 
 ### Changed
 
