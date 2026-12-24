@@ -480,6 +480,8 @@ class TestMissingUsage:
         assert mock_analytics_engine.track_program_usage.await_args.kwargs["success"] is True
         mock_analytics_engine.track_llm_call.assert_not_awaited()
         mock_analytics_engine.track_token_usage.assert_not_awaited()
+
+
 class TestBatchFailure:
     """When one input fails, no other call of the batch is left running."""
 
