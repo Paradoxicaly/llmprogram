@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 
 from llmprogram import LLMProgram
-from llmprogram.LLMProgram import LLMProgramError, LLMValidationError
+from llmprogram.LLMProgram import LLMProgramError, LLMValidationError, RedisCacheManager
 
 # The package re-exports the class under the module name, so patch via the module.
 llmprogram_module = importlib.import_module("llmprogram.LLMProgram")
@@ -457,6 +457,53 @@ class TestToolCalls:
                 "content": json.dumps({"error": "Tool unknown not found"}),
             },
         ]
+
+
+class TestRedisUnavailable:
+    """Without a reachable Redis, the connection is not tried on every call."""
+
+    @pytest.fixture
+    def unreachable_redis(self):
+        redis = AsyncMock()
+        redis.ping.side_effect = ConnectionError("connection refused")
+        with patch.object(llmprogram_module.Redis, "from_url", return_value=redis):
+            yield redis
+
+    async def test_failed_connection_is_tried_and_warned_once(self, unreachable_redis, caplog):
+        cache = RedisCacheManager()
+
+        for _ in range(3):
+            assert await cache.get("key") is None
+            await cache.set("key", {"result": "x"})
+
+        assert unreachable_redis.ping.await_count == 1
+        warnings = [r for r in caplog.records if "Failed to connect to Redis" in r.message]
+        assert len(warnings) == 1
+
+    async def test_concurrent_calls_share_one_attempt(self, unreachable_redis):
+        async def refuse():
+            await asyncio.sleep(0)
+            raise ConnectionError("connection refused")
+
+        unreachable_redis.ping.side_effect = refuse
+        cache = RedisCacheManager()
+
+        await asyncio.gather(*(cache.get("key") for _ in range(5)))
+
+        assert unreachable_redis.ping.await_count == 1
+
+    async def test_connection_is_tried_again_after_the_interval(self, unreachable_redis):
+        cache = RedisCacheManager()
+        with patch.object(llmprogram_module.time, "monotonic", return_value=1000.0) as clock:
+            await cache.get("key")
+            clock.return_value += cache.retry_interval - 1
+            await cache.get("key")
+            assert unreachable_redis.ping.await_count == 1
+
+            clock.return_value += 1
+            unreachable_redis.ping.side_effect = None
+            unreachable_redis.get.return_value = '{"result": "cached"}'
+            assert await cache.get("key") == {"result": "cached"}
 
 
 class TestMissingUsage:

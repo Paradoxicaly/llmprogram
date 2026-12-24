@@ -171,6 +171,9 @@ class LLMValidationError(LLMProgramError):
 class RedisCacheManager:
     """Manages caching of LLM responses using Redis."""
 
+    # Seconds to wait after a failed connection before trying again.
+    retry_interval = 60.0
+
     def __init__(self, redis_url: str = "redis://localhost:6379", ttl: int = 3600):
         """Initialize Redis cache manager.
 
@@ -182,10 +185,18 @@ class RedisCacheManager:
         self.ttl = ttl
         self._redis: Redis | None = None
         self._initialized = False
+        self._retry_at = 0.0
+        self._connect_lock = asyncio.Lock()
 
     async def _ensure_connection(self) -> None:
-        """Ensure Redis connection is established."""
-        if not self._initialized:
+        """Ensure Redis connection is established.
+
+        After a failed attempt, the cache stays off for ``retry_interval`` seconds.
+        """
+        # The lock makes calls that start together share one attempt.
+        async with self._connect_lock:
+            if self._initialized or time.monotonic() < self._retry_at:
+                return
             try:
                 self._redis = Redis.from_url(self.redis_url)
                 # Test the connection
@@ -197,7 +208,7 @@ class RedisCacheManager:
                     f"Failed to connect to Redis: {str(e)}. Continuing without Redis cache."
                 )
                 self._redis = None
-                self._initialized = False
+                self._retry_at = time.monotonic() + self.retry_interval
 
     def _generate_cache_key(
         self,
