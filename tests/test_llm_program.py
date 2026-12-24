@@ -504,3 +504,50 @@ class TestRedisUnavailable:
             unreachable_redis.ping.side_effect = None
             unreachable_redis.get.return_value = '{"result": "cached"}'
             assert await cache.get("key") == {"result": "cached"}
+
+
+class TestMissingUsage:
+    """Some OpenAI-compatible servers return ``usage: null``."""
+
+    async def test_call_without_usage_returns_the_result(
+        self, llm_program_with_mocks, mock_openai_response, mock_analytics_engine, sample_inputs
+    ):
+        program = llm_program_with_mocks
+        mock_openai_response.usage = None
+
+        with patch.object(
+            llmprogram_module, "get_analytics_engine", AsyncMock(return_value=mock_analytics_engine)
+        ):
+            result = await program(**sample_inputs)
+
+        assert result["result"] == "processed text"
+        assert program.get_metrics()["total_calls"] == 1
+        assert program.get_metrics()["total_tokens"] == 0
+        mock_analytics_engine.track_program_usage.assert_awaited_once()
+        assert mock_analytics_engine.track_program_usage.await_args.kwargs["success"] is True
+        mock_analytics_engine.track_llm_call.assert_not_awaited()
+        mock_analytics_engine.track_token_usage.assert_not_awaited()
+
+
+class TestBatchFailure:
+    """When one input fails, no other call of the batch is left running."""
+
+    async def test_failure_is_raised_after_the_other_calls_finish(
+        self, llm_program_with_mocks, mock_openai_response, sample_inputs
+    ):
+        program = llm_program_with_mocks
+
+        async def create(**kwargs):
+            if "bad" in kwargs["messages"][1]["content"]:
+                raise RuntimeError("rate limited")
+            await asyncio.sleep(0.05)
+            return mock_openai_response
+
+        program.client.chat.completions.create.side_effect = create
+
+        with pytest.raises(LLMProgramError, match="rate limited"):
+            await program.batch_process([{"text": "bad"}, sample_inputs])
+
+        # The answer of the other call was received and cached.
+        assert program.get_metrics()["total_calls"] == 1
+        assert len(program._local_cache) == 1
