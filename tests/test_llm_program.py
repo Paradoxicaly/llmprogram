@@ -1,5 +1,6 @@
 """Unit tests for LLMProgram core functionality."""
 
+import asyncio
 import importlib
 import json
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -479,3 +480,25 @@ class TestMissingUsage:
         assert mock_analytics_engine.track_program_usage.await_args.kwargs["success"] is True
         mock_analytics_engine.track_llm_call.assert_not_awaited()
         mock_analytics_engine.track_token_usage.assert_not_awaited()
+class TestBatchFailure:
+    """When one input fails, no other call of the batch is left running."""
+
+    async def test_failure_is_raised_after_the_other_calls_finish(
+        self, llm_program_with_mocks, mock_openai_response, sample_inputs
+    ):
+        program = llm_program_with_mocks
+
+        async def create(**kwargs):
+            if "bad" in kwargs["messages"][1]["content"]:
+                raise RuntimeError("rate limited")
+            await asyncio.sleep(0.05)
+            return mock_openai_response
+
+        program.client.chat.completions.create.side_effect = create
+
+        with pytest.raises(LLMProgramError, match="rate limited"):
+            await program.batch_process([{"text": "bad"}, sample_inputs])
+
+        # The answer of the other call was received and cached.
+        assert program.get_metrics()["total_calls"] == 1
+        assert len(program._local_cache) == 1

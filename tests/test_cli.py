@@ -471,3 +471,48 @@ class TestMainCLI:
             with patch("llmprogram.cli.asyncio.run") as mock_run:
                 main()
                 mock_run.assert_called_once()
+
+
+class TestRunProviderOptions:
+    """``run`` can use another provider and turn caching off."""
+
+    @pytest.fixture
+    def program_class(self):
+        with patch("llmprogram.cli.LLMProgram") as program_class:
+            program = AsyncMock(return_value={"result": "ok"})
+            program.batch_process.return_value = [{"result": "ok"}]
+            program_class.return_value.__aenter__.return_value = program
+            yield program_class
+
+    @pytest.mark.parametrize("inputs", ['{"text": "hi"}', '[{"text": "hi"}]'])
+    def test_options_reach_the_program(
+        self, monkeypatch, sample_program_yaml, program_class, inputs
+    ):
+        options = ["--base-url", "http://localhost:11434/v1", "--api-key", "ollama", "--no-cache"]
+        options += ["--redis-url", "redis://cache:6379"]
+        argv = ["llmprogram", "run", str(sample_program_yaml), "--input-json", inputs, *options]
+        monkeypatch.setattr(sys, "argv", argv)
+
+        main()
+
+        program_class.assert_called_once_with(
+            str(sample_program_yaml),
+            enable_cache=False,
+            api_key="ollama",
+            base_url="http://localhost:11434/v1",
+            redis_url="redis://cache:6379",
+        )
+
+    def test_defaults_are_unchanged(self, monkeypatch, sample_program_yaml, program_class):
+        argv = ["llmprogram", "run", str(sample_program_yaml), "--input-json", '{"text": "hi"}']
+        monkeypatch.setattr(sys, "argv", argv)
+
+        main()
+
+        program_class.assert_called_once_with(
+            str(sample_program_yaml),
+            enable_cache=True,
+            api_key=None,
+            base_url=None,
+            redis_url="redis://localhost:6379",
+        )
