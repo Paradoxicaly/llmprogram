@@ -713,14 +713,21 @@ def main() -> None:
     elif args.command == "run":
         # Handle inputs
         inputs = {}
-        if args.input_json:
-            inputs = json.loads(args.input_json)
-        elif args.inputs:
-            inputs = args.inputs  # Will be loaded in run_program
-        else:
-            # Try to read from stdin if no input file is provided
-            if not sys.stdin.isatty():
+        source = "--input-json" if args.input_json is not None else "stdin"
+        try:
+            if args.input_json is not None:
+                inputs = json.loads(args.input_json)
+            elif args.inputs:
+                inputs = args.inputs  # Will be loaded in run_program
+            elif not sys.stdin.isatty():
                 inputs = json.load(sys.stdin)
+        except json.JSONDecodeError as exc:
+            print(
+                f"Error: {source} is not valid JSON: {exc.msg} "
+                f"(line {exc.lineno} column {exc.colno})",
+                file=sys.stderr,
+            )
+            sys.exit(1)
 
         # Run the program
         asyncio.run(
