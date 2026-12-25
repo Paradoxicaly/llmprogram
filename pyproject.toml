@@ -24,8 +24,11 @@ aiohttp = "^3.12.14"
 # The MCP server uses the 1.x SDK API (mcp.server.lowlevel).
 mcp = {version = ">=1.13.1,<2", optional = true}
 
+langchain-core = {version = ">=1.0,<2", python = "<4", optional = true}
+
 [tool.poetry.extras]
 mcp = ["mcp"]
+langchain = ["langchain-core"]
 
 [tool.poetry.group.dev.dependencies]
 pytest = ">=8.4.0"
@@ -35,6 +38,7 @@ pytest-cov = ">=6.0.0"
 httpx = ">=0.28.0"
 # Installed in dev so CI type-checks and tests the optional MCP server.
 mcp = ">=1.13.1,<2"
+langchain-core = {version = ">=1.0,<2", python = "<4"}
 ruff = "^0.17.0"
 black = "^26.1.0"
 mypy = ">=1.17.0"

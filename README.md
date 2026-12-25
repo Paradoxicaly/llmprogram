@@ -395,6 +395,34 @@ The generated OpenAPI specification includes:
 * Detailed descriptions from your program's metadata
 * Analytics endpoints with filter parameters
 
+## Use with LangChain
+
+Install `pip install 'llmprogram[langchain]'` and set `OPENAI_API_KEY`.
+From the repository root, wrap a YAML program as an async LangChain tool:
+
+```python
+import asyncio
+
+from llmprogram import LLMProgram
+from llmprogram.integrations.langchain import as_langchain_tool
+
+
+async def main():
+    async with LLMProgram("examples/sentiment_analysis.yaml", enable_cache=False) as program:
+        tool = as_langchain_tool(program)
+        print(await tool.ainvoke({"text": "I loved the ending!"}))
+
+
+asyncio.run(main())
+```
+
+The tool uses the program's name, description and input schema. Override the
+first two with `name=` and `description=`. Invalid inputs raise `ToolException`
+before the program calls the model.
+
+For a LangGraph agent, also install `pip install 'langgraph>=1,<2' 'langchain-openai>=1,<1.1'`
+and run [examples/langchain_agent.py](examples/langchain_agent.py).
+
 ## MCP Server
 
 Serve a directory of program YAML files to an MCP client. Run
